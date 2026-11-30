@@ -1,3 +1,37 @@
+## [14.0.0](https://github.com/maevsi/sqitch/compare/13.14.3...14.0.0) (2026-11-30)
+
+### ⚠ BREAKING CHANGES
+
+* **guest:** request additional guests (#441)
+* **contact:** store several email addresses (#439)
+* **guest:** let organizers override feedback (#434)
+* **event:** add scheduled publication and drop the unlisted visibility (#427)
+* **account:** reject usernames differing only in case (#411)
+* **event:** drop the connection filter behaviors (#398)
+* **guest:** drop the unused flat view (#360)
+
+### Features
+
+* **contact:** add merge ([#440](https://github.com/maevsi/sqitch/issues/440)) ([868601e](https://github.com/maevsi/sqitch/commit/868601e792f1cb3e5a2624f1dd0e7335a78d8037))
+* **contact:** store several email addresses ([#439](https://github.com/maevsi/sqitch/issues/439)) ([e6f1928](https://github.com/maevsi/sqitch/commit/e6f1928ec040ed9a983d6a718dffe9403e7fd07a))
+* **event:** add scheduled publication and drop the unlisted visibility ([#427](https://github.com/maevsi/sqitch/issues/427)) ([46e05e1](https://github.com/maevsi/sqitch/commit/46e05e14721bb2064b295cc73749faae329f6161))
+* **event:** count accepted guests ([#442](https://github.com/maevsi/sqitch/issues/442)) ([b4d2dd3](https://github.com/maevsi/sqitch/commit/b4d2dd3b51b6c6334dcec8c033d8ae3260fe38e8))
+* **extension:** create postgis in a migration ([#408](https://github.com/maevsi/sqitch/issues/408)) ([260a333](https://github.com/maevsi/sqitch/commit/260a3332dd733a8c247615206cdee48430236bc8))
+* **guest:** add reason to feedback ([#432](https://github.com/maevsi/sqitch/issues/432)) ([a0f8174](https://github.com/maevsi/sqitch/commit/a0f81746fac3dc5fd267d8e1de3909fbf9e37259))
+* **guest:** let organizers override feedback ([#434](https://github.com/maevsi/sqitch/issues/434)) ([a32ef9f](https://github.com/maevsi/sqitch/commit/a32ef9f3711d69543acf1698105086050ea6cd73))
+* **guest:** request additional guests ([#441](https://github.com/maevsi/sqitch/issues/441)) ([75e7ee7](https://github.com/maevsi/sqitch/commit/75e7ee75f344395926ec38986adacb4fb99f9450))
+
+### Bug Fixes
+
+* **account:** reject usernames differing only in case ([#411](https://github.com/maevsi/sqitch/issues/411)) ([32a8d8d](https://github.com/maevsi/sqitch/commit/32a8d8d3802d434a5124787677e71b4e2519fd7b))
+* **event:** keep unpublished events out of invitation links ([947db16](https://github.com/maevsi/sqitch/commit/947db160fa59653a6e2885b52c11847004333386))
+* **search:** drop the empty tsquery literal that logs a notice ([#402](https://github.com/maevsi/sqitch/issues/402)) ([4980312](https://github.com/maevsi/sqitch/commit/49803120ff87d279e4ba807a555e6c95cd4c1599))
+
+### Code Refactoring
+
+* **event:** drop the connection filter behaviors ([#398](https://github.com/maevsi/sqitch/issues/398)) ([7c5c2bc](https://github.com/maevsi/sqitch/commit/7c5c2bccbbc1375ac9c0252e83d2a80eb1ba5c1d))
+* **guest:** drop the unused flat view ([#360](https://github.com/maevsi/sqitch/issues/360)) ([d3f481c](https://github.com/maevsi/sqitch/commit/d3f481c662d8eddd8cd83cde7f47a1f33cf71ba5))
+
 ## [14.0.0-beta.24](https://github.com/maevsi/sqitch/compare/14.0.0-beta.23...14.0.0-beta.24) (2026-11-28)
 
 ### Bug Fixes
