@@ -1,3 +1,9 @@
+## [14.0.2](https://github.com/maevsi/sqitch/compare/14.0.1...14.0.2) (2026-11-30)
+
+### Bug Fixes
+
+* **policy:** grant reccoom read access to addresses and location preferences ([#451](https://github.com/maevsi/sqitch/issues/451)) ([ff40733](https://github.com/maevsi/sqitch/commit/ff407337e3c4e1b40cfc5c54fe96a99ade1f8cda))
+
 ## [14.0.1](https://github.com/maevsi/sqitch/compare/14.0.0...14.0.1) (2026-11-30)
 
 ### Bug Fixes
