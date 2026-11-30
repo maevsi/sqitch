@@ -9583,6 +9583,7 @@ GRANT SELECT ON TABLE vibetype.achievement TO vibetype_anonymous;
 
 GRANT SELECT ON TABLE vibetype.address TO vibetype_anonymous;
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE vibetype.address TO vibetype_account;
+GRANT SELECT ON TABLE vibetype.address TO reccoom;
 
 
 --
@@ -9776,6 +9777,7 @@ GRANT SELECT ON TABLE vibetype.preference_event_format TO reccoom;
 --
 
 GRANT SELECT,INSERT,DELETE ON TABLE vibetype.preference_event_location TO vibetype_account;
+GRANT SELECT ON TABLE vibetype.preference_event_location TO reccoom;
 
 
 --
