@@ -23,7 +23,7 @@ jobs:
       contents: read
     services:
       postgres:
-        image: postgis/postgis:18-3.7@sha256:57e61cca60b05756e56da5979c23f8360c13d3eb18d1cfbd9e44c467c5926c87
+        image: ghcr.io/maevsi/postgres:1.0.0
         env:
           POSTGRES_DB: ci_database
           POSTGRES_PASSWORD: postgres
