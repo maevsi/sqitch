@@ -1,3 +1,9 @@
+## [14.0.1](https://github.com/maevsi/sqitch/compare/14.0.0...14.0.1) (2026-11-30)
+
+### Bug Fixes
+
+* **docker:** refresh base images ([4cec5a6](https://github.com/maevsi/sqitch/commit/4cec5a6441213e01285a8c50f3195e07b79bc00f))
+
 ## [14.0.0](https://github.com/maevsi/sqitch/compare/13.14.3...14.0.0) (2026-11-30)
 
 ### ⚠ BREAKING CHANGES
