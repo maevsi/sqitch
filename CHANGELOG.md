@@ -244,6 +244,60 @@
 ### Code Refactoring
 
 * **guest:** drop the unused flat view ([#360](https://github.com/maevsi/sqitch/issues/360)) ([d3f481c](https://github.com/maevsi/sqitch/commit/d3f481c662d8eddd8cd83cde7f47a1f33cf71ba5))
+## [13.14.3](https://github.com/maevsi/sqitch/compare/13.14.2...13.14.3) (2026-11-28)
+
+### Bug Fixes
+
+* **account:** give usernames differing only in case a numeric suffix ([#444](https://github.com/maevsi/sqitch/issues/444)) ([79ea75a](https://github.com/maevsi/sqitch/commit/79ea75a31d5a60f862ba0e10d8e1120d974bf76b))
+
+## [13.14.2](https://github.com/maevsi/sqitch/compare/13.14.1...13.14.2) (2026-11-25)
+
+### Bug Fixes
+
+* **docker:** refresh base images ([ef34b53](https://github.com/maevsi/sqitch/commit/ef34b53c21107f736e940e0bdf12977bc47a0509))
+
+## [13.14.1](https://github.com/maevsi/sqitch/compare/13.14.0...13.14.1) (2026-11-24)
+
+### Bug Fixes
+
+* **docker:** refresh base images ([eb6c23c](https://github.com/maevsi/sqitch/commit/eb6c23c82d66b14409c923717639779fec9f93c3))
+
+## [13.14.0](https://github.com/maevsi/sqitch/compare/13.13.0...13.14.0) (2026-11-24)
+
+### Features
+
+* **contact:** accept a phone number as identity ([#437](https://github.com/maevsi/sqitch/issues/437)) ([b787cdc](https://github.com/maevsi/sqitch/commit/b787cdca1b7727b5528b3b63f5196e26baac98ad))
+
+## [13.13.0](https://github.com/maevsi/sqitch/compare/13.12.0...13.13.0) (2026-11-24)
+
+### Features
+
+* **event:** add feedback deadline ([#433](https://github.com/maevsi/sqitch/issues/433)) ([2bc59c7](https://github.com/maevsi/sqitch/commit/2bc59c7422091944db598da29be98abda794dc89))
+
+## [13.12.0](https://github.com/maevsi/sqitch/compare/13.11.0...13.12.0) (2026-11-24)
+
+### Features
+
+* **contact:** add groups ([#431](https://github.com/maevsi/sqitch/issues/431)) ([0071b41](https://github.com/maevsi/sqitch/commit/0071b4137b0af234b085950c17e17b9fa085d167))
+
+## [13.11.0](https://github.com/maevsi/sqitch/compare/13.10.2...13.11.0) (2026-11-23)
+
+### Features
+
+* **event:** add general invitation links ([#423](https://github.com/maevsi/sqitch/issues/423)) ([5ec6720](https://github.com/maevsi/sqitch/commit/5ec6720d6c5ca3af9a2b0bc9628e755a8993efe4))
+
+## [13.10.2](https://github.com/maevsi/sqitch/compare/13.10.1...13.10.2) (2026-11-23)
+
+### Bug Fixes
+
+* **event:** store unlisted events as private ([#426](https://github.com/maevsi/sqitch/issues/426)) ([e840a49](https://github.com/maevsi/sqitch/commit/e840a492e1408e239ad84adc0ed1e4036c666a8f))
+
+## [13.10.1](https://github.com/maevsi/sqitch/compare/13.10.0...13.10.1) (2026-11-23)
+
+### Bug Fixes
+
+* **deps:** update all non-major dependencies ([#428](https://github.com/maevsi/sqitch/issues/428)) ([dc3b84b](https://github.com/maevsi/sqitch/commit/dc3b84b62804ceb2c7c925323cb7b5fa5d061278))
+
 ## [13.10.0](https://github.com/maevsi/sqitch/compare/13.9.1...13.10.0) (2026-11-22)
 
 ### Features
