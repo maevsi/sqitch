@@ -209,4 +209,50 @@ BEGIN
 END $$;
 ROLLBACK TO SAVEPOINT event_effective_end;
 
+-- Test invitation_text with exactly 1000 characters and every placeholder
+SAVEPOINT event_invitation_text_valid;
+DO $$
+DECLARE
+  accountA UUID;
+  event_id UUID;
+  text_valid TEXT := 'Hi {name}, {organizer} invites you to {event} on {start}: {link} }';
+BEGIN
+  accountA := vibetype_test.account_registration_verified('a', 'a@example.com');
+  PERFORM vibetype_test.invoker_set(accountA);
+
+  INSERT INTO vibetype.event(created_by, name, slug, start, visibility, invitation_text)
+  VALUES (accountA, 'Test Event', 'test-event', NOW(), 'public', text_valid || repeat('a', 1000 - char_length(text_valid)))
+  RETURNING id INTO event_id;
+
+  IF event_id IS NULL THEN
+    RAISE EXCEPTION 'Test failed (event_invitation_text_valid): event not created';
+  END IF;
+
+  UPDATE vibetype.event SET invitation_text = '{link}' WHERE id = event_id;
+END $$;
+ROLLBACK TO SAVEPOINT event_invitation_text_valid;
+
+-- Test invitation_text values the check rejects
+SAVEPOINT event_invitation_text_invalid;
+DO $$
+DECLARE
+  accountA UUID;
+  text_invalid TEXT;
+BEGIN
+  accountA := vibetype_test.account_registration_verified('a', 'a@example.com');
+  PERFORM vibetype_test.invoker_set(accountA);
+
+  FOREACH text_invalid IN ARRAY ARRAY['', repeat('a', 1001), 'Hi {email}', 'Hi {name', 'Hi {{name}}', '{ name}'] LOOP
+    BEGIN
+      INSERT INTO vibetype.event(created_by, name, slug, start, visibility, invitation_text)
+      VALUES (accountA, 'Test Event', 'test-event', NOW(), 'public', text_invalid);
+      RAISE EXCEPTION 'Test failed (event_invitation_text_invalid): invitation text "%" accepted', left(text_invalid, 20);
+    EXCEPTION
+      WHEN check_violation THEN
+        NULL;
+    END;
+  END LOOP;
+END $$;
+ROLLBACK TO SAVEPOINT event_invitation_text_invalid;
+
 ROLLBACK;
