@@ -1,3 +1,9 @@
+## [14.1.0](https://github.com/maevsi/sqitch/compare/14.0.2...14.1.0) (2026-12-01)
+
+### Features
+
+* **event:** add invitation text ([#452](https://github.com/maevsi/sqitch/issues/452)) ([f7b67ad](https://github.com/maevsi/sqitch/commit/f7b67adac312a7cc2774692d6f196a9de36658b3))
+
 ## [14.0.2](https://github.com/maevsi/sqitch/compare/14.0.1...14.0.2) (2026-11-30)
 
 ### Bug Fixes
