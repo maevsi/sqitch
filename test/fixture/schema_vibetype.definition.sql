@@ -625,6 +625,7 @@ CREATE TABLE vibetype.account (
     imprint_url text,
     username text NOT NULL COLLATE pg_catalog.unicode,
     display_name text,
+    is_discoverable boolean DEFAULT false NOT NULL,
     CONSTRAINT account_description_check CHECK ((char_length(description) <= 1000)),
     CONSTRAINT account_display_name_check CHECK (((char_length(display_name) > 0) AND (char_length(display_name) <= 100))),
     CONSTRAINT account_imprint_url_check CHECK (((char_length(imprint_url) <= 2000) AND (imprint_url ~ '^https://[^[:space:]]+$'::text))),
@@ -680,6 +681,13 @@ COMMENT ON COLUMN vibetype.account.display_name IS 'The account''s display name,
 
 
 --
+-- Name: COLUMN account.is_discoverable; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON COLUMN vibetype.account.is_discoverable IS 'Whether signed-out visitors and search engines may find the account, through account search and the sitemap. Signed-in accounts find every account they are not blocked from regardless. Opening the account by its username works either way.';
+
+
+--
 -- Name: account_search(text); Type: FUNCTION; Schema: vibetype; Owner: ci
 --
 
@@ -701,7 +709,7 @@ ALTER FUNCTION vibetype.account_search(query text) OWNER TO ci;
 -- Name: FUNCTION account_search(query text); Type: COMMENT; Schema: vibetype; Owner: ci
 --
 
-COMMENT ON FUNCTION vibetype.account_search(query text) IS 'Returns accounts with a username containing a given substring, closest matches first.
+COMMENT ON FUNCTION vibetype.account_search(query text) IS 'Returns accounts with a username containing a given substring, closest matches first. Signed out, only discoverable accounts are returned.
 Ordering is fully deterministic, so paginate through results via the GraphQL connection arguments rather than assuming a fixed result size.
 Queries under 3 characters match few trigrams and so scan a larger share of the index; keep that in mind if this backs search-as-you-type.';
 
@@ -721,7 +729,8 @@ CREATE FUNCTION vibetype.account_search_match(query text) RETURNS TABLE(account_
   WHERE
     a.username ILIKE '%' || account_search_match.query || '%'
     -- NOT IN over an uncorrelated subquery becomes a hashed subplan evaluated once, rather than calling account_block_ids() per candidate row.
-    AND a.id NOT IN (SELECT unnest(vibetype_private.account_block_ids()));
+    AND a.id NOT IN (SELECT unnest(vibetype_private.account_block_ids()))
+    AND (vibetype.invoker_account_id() IS NOT NULL OR a.is_discoverable);
 $$;
 
 
@@ -732,7 +741,7 @@ ALTER FUNCTION vibetype.account_search_match(query text) OWNER TO ci;
 --
 
 COMMENT ON FUNCTION vibetype.account_search_match(query text) IS '@behavior -*
-Returns ids of accounts with a username containing the given substring, excluding accounts blocked by or blocking the invoker, with their trigram similarity to the query.';
+Returns ids of accounts with a username containing the given substring, excluding accounts blocked by or blocking the invoker and, for signed-out invokers, accounts that are not discoverable, with their trigram similarity to the query.';
 
 
 --
@@ -8745,11 +8754,19 @@ GRANT UPDATE(display_name) ON TABLE vibetype.account TO vibetype_account;
 
 
 --
+-- Name: COLUMN account.is_discoverable; Type: ACL; Schema: vibetype; Owner: ci
+--
+
+GRANT UPDATE(is_discoverable) ON TABLE vibetype.account TO vibetype_account;
+
+
+--
 -- Name: FUNCTION account_search(query text); Type: ACL; Schema: vibetype; Owner: ci
 --
 
 REVOKE ALL ON FUNCTION vibetype.account_search(query text) FROM PUBLIC;
 GRANT ALL ON FUNCTION vibetype.account_search(query text) TO vibetype_account;
+GRANT ALL ON FUNCTION vibetype.account_search(query text) TO vibetype_anonymous;
 
 
 --
@@ -8758,6 +8775,7 @@ GRANT ALL ON FUNCTION vibetype.account_search(query text) TO vibetype_account;
 
 REVOKE ALL ON FUNCTION vibetype.account_search_match(query text) FROM PUBLIC;
 GRANT ALL ON FUNCTION vibetype.account_search_match(query text) TO vibetype_account;
+GRANT ALL ON FUNCTION vibetype.account_search_match(query text) TO vibetype_anonymous;
 
 
 --
