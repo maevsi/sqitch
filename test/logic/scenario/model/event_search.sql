@@ -177,18 +177,34 @@ ROLLBACK TO SAVEPOINT event_search_rank_configs_covered;
 
 SAVEPOINT event_search_anonymous;
 DO $$
+DECLARE
+  accountA UUID;
+  eventPrivate UUID;
+  eventPublic UUID;
+  searchResults UUID[];
 BEGIN
+  accountA := vibetype_test.account_registration_verified('a', 'a@example.com');
+
+  PERFORM vibetype_test.invoker_set(accountA);
+
+  INSERT INTO vibetype.event (created_by, name, slug, start, visibility, time_zone) VALUES
+    (accountA, 'Anonymous Public', 'anonymous-public', now() + interval '1 hour', 'public', 'Europe/Berlin'),
+    (accountA, 'Anonymous Private', 'anonymous-private', now() + interval '1 hour', 'private', 'Europe/Berlin');
+
+  SELECT id INTO eventPublic FROM vibetype.event WHERE slug = 'anonymous-public';
+  SELECT id INTO eventPrivate FROM vibetype.event WHERE slug = 'anonymous-private';
+
   PERFORM vibetype_test.invoker_set_anonymous();
 
-  BEGIN
-    PERFORM vibetype.event_search('a', include_ended => true);
-    RAISE EXCEPTION 'Test failed (event_search_anonymous): anonymous invoker was able to search events.';
-  EXCEPTION
-    WHEN insufficient_privilege THEN
-      NULL;
-    WHEN OTHERS THEN
-      RAISE;
-  END;
+  SELECT array_agg(id) INTO searchResults FROM vibetype.event_search('Anonymous');
+
+  IF NOT (eventPublic = ANY(searchResults)) THEN
+    RAISE EXCEPTION 'Test failed (event_search_anonymous): anonymous invoker did not find the public event.';
+  END IF;
+
+  IF eventPrivate = ANY(searchResults) THEN
+    RAISE EXCEPTION 'Test failed (event_search_anonymous): anonymous invoker found a private event.';
+  END IF;
 END $$;
 ROLLBACK TO SAVEPOINT event_search_anonymous;
 
@@ -294,17 +310,10 @@ ROLLBACK TO SAVEPOINT event_search_invisible;
 SAVEPOINT event_search_match_privileges;
 DO $$
 BEGIN
-  PERFORM vibetype_test.invoker_set_anonymous();
-
-  BEGIN
-    PERFORM vibetype.event_search_match('a');
-    RAISE EXCEPTION 'Test failed (event_search_match_privileges): anonymous invoker was able to execute event_search_match.';
-  EXCEPTION
-    WHEN insufficient_privilege THEN
-      NULL;
-    WHEN OTHERS THEN
-      RAISE;
-  END;
+  -- event_search_match() reveals ids of events regardless of visibility when called directly, so only the API roles that search through event_search() may execute it.
+  IF pg_catalog.has_function_privilege('public', 'vibetype.event_search_match(TEXT)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Test failed (event_search_match_privileges): PUBLIC can execute event_search_match.';
+  END IF;
 END $$;
 ROLLBACK TO SAVEPOINT event_search_match_privileges;
 

@@ -8,6 +8,10 @@ CREATE TABLE vibetype.event (
   "end"                    TIMESTAMP WITH TIME ZONE,
   feedback_deadline        TIMESTAMP WITH TIME ZONE,
   guest_count_maximum      INTEGER CHECK (guest_count_maximum > 0),
+  invitation_text          TEXT CONSTRAINT event_invitation_text_check CHECK (
+                             char_length(invitation_text) BETWEEN 1 AND 1000
+                             AND invitation_text !~ '\{(?!(event|link|name|organizer|start)\})'
+                           ),
   is_archived              BOOLEAN NOT NULL DEFAULT FALSE,
   is_in_person             BOOLEAN,
   is_remote                BOOLEAN,
@@ -48,6 +52,7 @@ COMMENT ON COLUMN vibetype.event.description IS 'The event''s description. Must 
 COMMENT ON COLUMN vibetype.event.end IS 'The event''s end date and time, with time zone.';
 COMMENT ON COLUMN vibetype.event.feedback_deadline IS 'The point in time from which on only the organizer can change the feedback of the event''s guests. No deadline when `NULL`.';
 COMMENT ON COLUMN vibetype.event.guest_count_maximum IS 'The event''s maximum guest count. Must be greater than 0.';
+COMMENT ON COLUMN vibetype.event.invitation_text IS E'The text an organizer shares along with a guest''s invitation link, in place of the default text when not `NULL`. Must be non-empty and not exceed 1,000 characters.\n\nCurly braces may only open one of the placeholders `{event}`, `{link}`, `{name}`, `{organizer}` and `{start}`, which the client replaces with the event''s name, the invitation link, the guest''s name, the organizer''s name and the event''s start.';
 COMMENT ON COLUMN vibetype.event.is_archived IS 'Indicates whether the event is archived.';
 COMMENT ON COLUMN vibetype.event.is_in_person IS 'Indicates whether the event takes place in person.';
 COMMENT ON COLUMN vibetype.event.is_remote IS 'Indicates whether the event takes place remotely.';

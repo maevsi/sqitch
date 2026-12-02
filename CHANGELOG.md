@@ -18,6 +18,30 @@
 
 * **account:** remove the account listing ([#456](https://github.com/maevsi/sqitch/issues/456)) ([86ba793](https://github.com/maevsi/sqitch/commit/86ba79339cb6ebf5a6b35a4dbd29c23251edbecf))
 
+## [14.5.0](https://github.com/maevsi/sqitch/compare/14.4.0...14.5.0) (2026-12-02)
+
+### Features
+
+* **event:** let anonymous invokers find nearby events ([#461](https://github.com/maevsi/sqitch/issues/461)) ([b51bce5](https://github.com/maevsi/sqitch/commit/b51bce5ab97981109cbd59257eaf14b48f17d425))
+
+## [14.4.0](https://github.com/maevsi/sqitch/compare/14.3.0...14.4.0) (2026-12-02)
+
+### Features
+
+* **event:** add time zone ([#457](https://github.com/maevsi/sqitch/issues/457)) ([e1fc031](https://github.com/maevsi/sqitch/commit/e1fc031d178d0a39ec7650d2e03fee1f24c1060a))
+
+## [14.3.0](https://github.com/maevsi/sqitch/compare/14.2.0...14.3.0) (2026-12-02)
+
+### Features
+
+* **account:** add opt-in discoverability ([#455](https://github.com/maevsi/sqitch/issues/455)) ([2eb55b7](https://github.com/maevsi/sqitch/commit/2eb55b7dc1f5a78a15c8eaac1cac329037603166))
+
+## [14.2.0](https://github.com/maevsi/sqitch/compare/14.1.0...14.2.0) (2026-12-02)
+
+### Features
+
+* **event:** allow anonymous event search ([#454](https://github.com/maevsi/sqitch/issues/454)) ([057f4d1](https://github.com/maevsi/sqitch/commit/057f4d1141328421f66e7909a58bbf9bf27efce4))
+
 ## [14.1.0](https://github.com/maevsi/sqitch/compare/14.0.2...14.1.0) (2026-12-01)
 
 ### Features

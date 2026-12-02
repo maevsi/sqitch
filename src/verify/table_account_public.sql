@@ -4,7 +4,8 @@ SELECT id,
        description,
        imprint_url,
        username,
-       display_name
+       display_name,
+       is_discoverable
 FROM vibetype.account WHERE FALSE;
 
 SELECT 1/COUNT(*)

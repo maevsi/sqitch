@@ -1,5 +1,7 @@
 BEGIN;
 
+\set role_service_reccoom_username `cat /run/secrets/postgres-role-service-reccoom-username`
+
 CREATE TABLE vibetype.preference_event_location (
   id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
 
@@ -20,6 +22,7 @@ COMMENT ON COLUMN vibetype.preference_event_location.created_at IS E'@behavior -
 COMMENT ON COLUMN vibetype.preference_event_location.created_by IS 'Reference to the account that created the location preference.';
 
 GRANT SELECT, INSERT, DELETE ON TABLE vibetype.preference_event_location TO vibetype_account;
+GRANT SELECT ON TABLE vibetype.preference_event_location TO :role_service_reccoom_username;
 
 ALTER TABLE vibetype.preference_event_location ENABLE ROW LEVEL SECURITY;
 
