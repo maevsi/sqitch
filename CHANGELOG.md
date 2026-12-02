@@ -1,3 +1,13 @@
+## [15.0.0-beta.1](https://github.com/maevsi/sqitch/compare/14.1.0...15.0.0-beta.1) (2026-12-02)
+
+### ⚠ BREAKING CHANGES
+
+* **account:** remove the account listing (#456)
+
+### Features
+
+* **account:** remove the account listing ([#456](https://github.com/maevsi/sqitch/issues/456)) ([86ba793](https://github.com/maevsi/sqitch/commit/86ba79339cb6ebf5a6b35a4dbd29c23251edbecf))
+
 ## [14.1.0](https://github.com/maevsi/sqitch/compare/14.0.2...14.1.0) (2026-12-01)
 
 ### Features
