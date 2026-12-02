@@ -9,7 +9,8 @@ CREATE TABLE vibetype.account (
   display_name TEXT CHECK (char_length(display_name) > 0 AND char_length(display_name) <= 100)
 );
 
-COMMENT ON TABLE vibetype.account IS E'@behavior -insert -delete\nPublic account data.';
+-- No root listing of all accounts, so nobody can enumerate them through the API; accounts are found through account_search() or opened by username.
+COMMENT ON TABLE vibetype.account IS E'@behavior -insert -delete -query:resource:connection -query:resource:list\nPublic account data.';
 COMMENT ON COLUMN vibetype.account.id IS E'@behavior -insert -update\nThe account''s internal id.';
 COMMENT ON COLUMN vibetype.account.description IS 'The account''s description. Must not exceed 1,000 characters.';
 COMMENT ON COLUMN vibetype.account.imprint_url IS 'The account''s imprint URL. Must start with "https://" and not exceed 2,000 characters.';

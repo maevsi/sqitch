@@ -638,7 +638,7 @@ ALTER TABLE vibetype.account OWNER TO ci;
 -- Name: TABLE account; Type: COMMENT; Schema: vibetype; Owner: ci
 --
 
-COMMENT ON TABLE vibetype.account IS '@behavior -insert -delete
+COMMENT ON TABLE vibetype.account IS '@behavior -insert -delete -query:resource:connection -query:resource:list
 Public account data.';
 
 
