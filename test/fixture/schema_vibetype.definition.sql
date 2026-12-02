@@ -1514,6 +1514,7 @@ CREATE TABLE vibetype.event (
     guest_count_accepted integer DEFAULT 0 NOT NULL,
     effective_end timestamp with time zone GENERATED ALWAYS AS (COALESCE("end", start)) STORED,
     invitation_text text,
+    time_zone text DEFAULT 'Europe/Berlin'::text NOT NULL,
     CONSTRAINT event_description_check CHECK (((char_length(description) > 0) AND (char_length(description) <= 10000))),
     CONSTRAINT event_guest_count_maximum_check CHECK ((guest_count_maximum > 0)),
     CONSTRAINT event_invitation_text_check CHECK ((((char_length(invitation_text) >= 1) AND (char_length(invitation_text) <= 1000)) AND (invitation_text !~ '\{(?!(event|link|name|organizer|start)\})'::text))),
@@ -1684,6 +1685,13 @@ The event''s end date and time, falling back to its start when no explicit end i
 COMMENT ON COLUMN vibetype.event.invitation_text IS 'The text an organizer shares along with a guest''s invitation link, in place of the default text when not `NULL`. Must be non-empty and not exceed 1,000 characters.
 
 Curly braces may only open one of the placeholders `{event}`, `{link}`, `{name}`, `{organizer}` and `{start}`, which the client replaces with the event''s name, the invitation link, the guest''s name, the organizer''s name and the event''s start.';
+
+
+--
+-- Name: COLUMN event.time_zone; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON COLUMN vibetype.event.time_zone IS 'The time zone in which the event takes place, in IANA format, e.g. `Europe/Berlin` or `America/New_York`. Its start and end are shown in it, so that they read the same for every viewer.';
 
 
 --
@@ -2851,6 +2859,32 @@ ALTER FUNCTION vibetype.trigger_device_update_fcm_token() OWNER TO ci;
 --
 
 COMMENT ON FUNCTION vibetype.trigger_device_update_fcm_token() IS 'Trigger function to ensure that only the metadata fields `updated_at` and `updated_by` are updated when a device row is modified. Raises an exception if the `fcm_token` value is changed.';
+
+
+--
+-- Name: trigger_event_check_time_zone(); Type: FUNCTION; Schema: vibetype; Owner: ci
+--
+
+CREATE FUNCTION vibetype.trigger_event_check_time_zone() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_timezone_names WHERE name = NEW.time_zone) THEN
+    RAISE EXCEPTION 'Invalid time zone: %', NEW.time_zone USING ERRCODE = 'check_violation';
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+
+ALTER FUNCTION vibetype.trigger_event_check_time_zone() OWNER TO ci;
+
+--
+-- Name: FUNCTION trigger_event_check_time_zone(); Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON FUNCTION vibetype.trigger_event_check_time_zone() IS 'Validates that the time zone of an event is a valid IANA time zone.';
 
 
 --
@@ -7321,6 +7355,13 @@ CREATE TRIGGER time_zone BEFORE INSERT OR UPDATE OF time_zone ON vibetype.contac
 
 
 --
+-- Name: event time_zone; Type: TRIGGER; Schema: vibetype; Owner: ci
+--
+
+CREATE TRIGGER time_zone BEFORE INSERT OR UPDATE OF time_zone ON vibetype.event FOR EACH ROW EXECUTE FUNCTION vibetype.trigger_event_check_time_zone();
+
+
+--
 -- Name: address update; Type: TRIGGER; Schema: vibetype; Owner: ci
 --
 
@@ -9118,6 +9159,13 @@ GRANT INSERT(invitation_text),UPDATE(invitation_text) ON TABLE vibetype.event TO
 
 
 --
+-- Name: COLUMN event.time_zone; Type: ACL; Schema: vibetype; Owner: ci
+--
+
+GRANT INSERT(time_zone),UPDATE(time_zone) ON TABLE vibetype.event TO vibetype_account;
+
+
+--
 -- Name: FUNCTION event_by_attendance_id(attendance_id uuid); Type: ACL; Schema: vibetype; Owner: ci
 --
 
@@ -9339,6 +9387,13 @@ GRANT ALL ON FUNCTION vibetype.trigger_contact_update_account_id() TO vibetype_a
 
 REVOKE ALL ON FUNCTION vibetype.trigger_device_update_fcm_token() FROM PUBLIC;
 GRANT ALL ON FUNCTION vibetype.trigger_device_update_fcm_token() TO vibetype_account;
+
+
+--
+-- Name: FUNCTION trigger_event_check_time_zone(); Type: ACL; Schema: vibetype; Owner: ci
+--
+
+REVOKE ALL ON FUNCTION vibetype.trigger_event_check_time_zone() FROM PUBLIC;
 
 
 --
