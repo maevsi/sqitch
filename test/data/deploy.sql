@@ -143,7 +143,8 @@ BEGIN
       "created_by",
       "description",
       "start",
-      "end"
+      "end",
+      "time_zone"
     )
     VALUES (
       '59462df6-10a9-11ea-bf8e-0f50c4d91a6a',
@@ -154,7 +155,8 @@ BEGIN
       _account_id_jonas,
       'Event with limited capacity.',
       '2020-11-23 02:00:00.000000+00',
-      '2020-11-23 09:00:00.000000+00'
+      '2020-11-23 09:00:00.000000+00',
+      'Europe/Berlin'
     );
 
   INSERT INTO vibetype.event (
@@ -165,7 +167,8 @@ BEGIN
       "visibility",
       "created_by",
       "start",
-      "end"
+      "end",
+      "time_zone"
     )
     VALUES (
       '59462df6-10a9-11ea-bf8e-0f50c4d91a6b',
@@ -175,7 +178,8 @@ BEGIN
       'public',
       _account_id_peter,
       '2020-11-27 03:54:29.090009+00',
-      '2020-11-27 05:56:23.090009+00'
+      '2020-11-27 05:56:23.090009+00',
+      'Europe/Berlin'
     );
 
   INSERT INTO vibetype.event (
@@ -186,7 +190,8 @@ BEGIN
       "visibility",
       "created_by",
       "start",
-      "end"
+      "end",
+      "time_zone"
     )
     VALUES (
       '59462df6-10a9-11ea-bf8e-0f50c4d91a6c',
@@ -196,7 +201,8 @@ BEGIN
       'public',
       _account_id_peter,
       '2020-11-27 03:54:29.090009+00',
-      '2020-11-27 05:56:23.090009+00'
+      '2020-11-27 05:56:23.090009+00',
+      'Europe/Berlin'
     );
 
   INSERT INTO vibetype.event (
@@ -207,7 +213,8 @@ BEGIN
       "created_by",
       "description",
       -- "location",
-      "start"
+      "start",
+      "time_zone"
     )
     VALUES (
       '59462df6-10a9-11ea-bf8e-0f50c4d91a6d',
@@ -217,7 +224,8 @@ BEGIN
       _account_id_jonas,
       'Offices parties lasting outward nothing age few resolve. Impression to discretion understood to we interested he excellence. Him remarkably use projection collecting. Going about eat forty world has round miles. Attention affection at my preferred offending shameless me if agreeable. Life lain held calm and true neat she. Much feet each so went no from. Truth began maids linen an mr to after.',
       -- 'Schutz- und Grillhütte Frommershausen, 34246 Vellmar',
-      '2019-11-27 03:54:29.090009+00'
+      '2019-11-27 03:54:29.090009+00',
+      'Europe/Berlin'
     );
 
   INSERT INTO vibetype.guest (

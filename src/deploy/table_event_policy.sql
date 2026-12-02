@@ -8,11 +8,11 @@ GRANT SELECT, DELETE ON TABLE vibetype.event TO vibetype_account;
 -- `guest.event_id` is not updatable (no column grant, and `trigger_guest_update` rejects it), so only changes to the guests of an event (inserts, deletes, companions, feedback) move the counters.
 GRANT INSERT (
   id, address_id, description, "end", feedback_deadline, guest_count_maximum, is_archived, is_in_person, is_remote,
-  language, name, published_at, slug, start, url, visibility, created_at, created_by
+  language, name, published_at, slug, start, time_zone, url, visibility, created_at, created_by
 ) ON TABLE vibetype.event TO vibetype_account;
 GRANT UPDATE (
   id, address_id, description, "end", feedback_deadline, guest_count_maximum, is_archived, is_in_person, is_remote,
-  language, name, published_at, slug, start, url, visibility, created_at, created_by
+  language, name, published_at, slug, start, time_zone, url, visibility, created_at, created_by
 ) ON TABLE vibetype.event TO vibetype_account;
 GRANT SELECT ON TABLE vibetype.event TO :role_service_reccoom_username;
 

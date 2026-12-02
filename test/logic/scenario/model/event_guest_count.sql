@@ -265,8 +265,8 @@ BEGIN
   PERFORM vibetype_test.invoker_set(accountA);
 
   BEGIN
-    INSERT INTO vibetype.event (created_by, name, slug, start, visibility, guest_count)
-    VALUES (accountA, 'Event A', 'event-a', '2025-06-01 20:00', 'public', 5);
+    INSERT INTO vibetype.event (created_by, name, slug, start, visibility, guest_count, time_zone)
+    VALUES (accountA, 'Event A', 'event-a', '2025-06-01 20:00', 'public', 5, 'Europe/Berlin');
     RAISE EXCEPTION 'Test failed: inserting guest_count must be refused';
   EXCEPTION
     WHEN insufficient_privilege THEN
@@ -294,8 +294,8 @@ BEGIN
   contactAC := vibetype_test.contact_create(accountA, 'c@example.com');
 
   PERFORM vibetype_test.invoker_set(accountA);
-  INSERT INTO vibetype.event (created_by, name, slug, start, visibility, guest_count_maximum)
-  VALUES (accountA, 'Capped', 'capped', '2025-06-01 20:00', 'public', 1)
+  INSERT INTO vibetype.event (created_by, name, slug, start, visibility, guest_count_maximum, time_zone)
+  VALUES (accountA, 'Capped', 'capped', '2025-06-01 20:00', 'public', 1, 'Europe/Berlin')
   RETURNING id INTO eventA;
   PERFORM vibetype_test.invoker_set_previous();
 
@@ -559,8 +559,8 @@ BEGIN
   END;
 
   BEGIN
-    INSERT INTO vibetype.event (name, slug, start, visibility, created_by, guest_count_accepted)
-    VALUES ('Event X', 'event-x', '2025-06-01 20:00', 'public', accountA, 5);
+    INSERT INTO vibetype.event (name, slug, start, visibility, created_by, guest_count_accepted, time_zone)
+    VALUES ('Event X', 'event-x', '2025-06-01 20:00', 'public', accountA, 5, 'Europe/Berlin');
     RAISE EXCEPTION 'Test failed: an account must not insert guest_count_accepted';
   EXCEPTION
     WHEN insufficient_privilege THEN
