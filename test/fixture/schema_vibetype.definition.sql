@@ -9201,6 +9201,7 @@ GRANT ALL ON FUNCTION vibetype.event_nearby_match(latitude double precision, lon
 
 REVOKE ALL ON FUNCTION vibetype.event_search(query text, include_ended boolean) FROM PUBLIC;
 GRANT ALL ON FUNCTION vibetype.event_search(query text, include_ended boolean) TO vibetype_account;
+GRANT ALL ON FUNCTION vibetype.event_search(query text, include_ended boolean) TO vibetype_anonymous;
 
 
 --
@@ -9209,6 +9210,7 @@ GRANT ALL ON FUNCTION vibetype.event_search(query text, include_ended boolean) T
 
 REVOKE ALL ON FUNCTION vibetype.event_search_match(query text) FROM PUBLIC;
 GRANT ALL ON FUNCTION vibetype.event_search_match(query text) TO vibetype_account;
+GRANT ALL ON FUNCTION vibetype.event_search_match(query text) TO vibetype_anonymous;
 
 
 --

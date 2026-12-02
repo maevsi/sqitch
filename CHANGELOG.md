@@ -1,3 +1,9 @@
+## [14.2.0](https://github.com/maevsi/sqitch/compare/14.1.0...14.2.0) (2026-12-02)
+
+### Features
+
+* **event:** allow anonymous event search ([#454](https://github.com/maevsi/sqitch/issues/454)) ([057f4d1](https://github.com/maevsi/sqitch/commit/057f4d1141328421f66e7909a58bbf9bf27efce4))
+
 ## [14.1.0](https://github.com/maevsi/sqitch/compare/14.0.2...14.1.0) (2026-12-01)
 
 ### Features
