@@ -1506,6 +1506,7 @@ CREATE TABLE vibetype.event (
     published_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
     slug text NOT NULL,
     start timestamp with time zone NOT NULL,
+    time_zone text NOT NULL,
     url text,
     visibility vibetype.event_visibility NOT NULL,
     created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
@@ -1622,6 +1623,13 @@ COMMENT ON COLUMN vibetype.event.slug IS 'The event''s name, slugified. Must be 
 --
 
 COMMENT ON COLUMN vibetype.event.start IS 'The event''s start date and time, with time zone.';
+
+
+--
+-- Name: COLUMN event.time_zone; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON COLUMN vibetype.event.time_zone IS 'The time zone in which the event takes place, in IANA format, e.g. `Europe/Berlin` or `America/New_York`. Its start and end are shown in it, so that they read the same for every viewer.';
 
 
 --
@@ -2851,6 +2859,32 @@ ALTER FUNCTION vibetype.trigger_device_update_fcm_token() OWNER TO ci;
 --
 
 COMMENT ON FUNCTION vibetype.trigger_device_update_fcm_token() IS 'Trigger function to ensure that only the metadata fields `updated_at` and `updated_by` are updated when a device row is modified. Raises an exception if the `fcm_token` value is changed.';
+
+
+--
+-- Name: trigger_event_check_time_zone(); Type: FUNCTION; Schema: vibetype; Owner: ci
+--
+
+CREATE FUNCTION vibetype.trigger_event_check_time_zone() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_timezone_names WHERE name = NEW.time_zone) THEN
+    RAISE EXCEPTION 'Invalid time zone: %', NEW.time_zone USING ERRCODE = 'check_violation';
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+
+ALTER FUNCTION vibetype.trigger_event_check_time_zone() OWNER TO ci;
+
+--
+-- Name: FUNCTION trigger_event_check_time_zone(); Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON FUNCTION vibetype.trigger_event_check_time_zone() IS 'Validates that the time zone of an event is a valid IANA time zone.';
 
 
 --
@@ -7321,6 +7355,13 @@ CREATE TRIGGER time_zone BEFORE INSERT OR UPDATE OF time_zone ON vibetype.contac
 
 
 --
+-- Name: event time_zone; Type: TRIGGER; Schema: vibetype; Owner: ci
+--
+
+CREATE TRIGGER time_zone BEFORE INSERT OR UPDATE OF time_zone ON vibetype.event FOR EACH ROW EXECUTE FUNCTION vibetype.trigger_event_check_time_zone();
+
+
+--
 -- Name: address update; Type: TRIGGER; Schema: vibetype; Owner: ci
 --
 
@@ -9083,6 +9124,13 @@ GRANT INSERT(start),UPDATE(start) ON TABLE vibetype.event TO vibetype_account;
 
 
 --
+-- Name: COLUMN event.time_zone; Type: ACL; Schema: vibetype; Owner: ci
+--
+
+GRANT INSERT(time_zone),UPDATE(time_zone) ON TABLE vibetype.event TO vibetype_account;
+
+
+--
 -- Name: COLUMN event.url; Type: ACL; Schema: vibetype; Owner: ci
 --
 
@@ -9337,6 +9385,13 @@ GRANT ALL ON FUNCTION vibetype.trigger_contact_update_account_id() TO vibetype_a
 
 REVOKE ALL ON FUNCTION vibetype.trigger_device_update_fcm_token() FROM PUBLIC;
 GRANT ALL ON FUNCTION vibetype.trigger_device_update_fcm_token() TO vibetype_account;
+
+
+--
+-- Name: FUNCTION trigger_event_check_time_zone(); Type: ACL; Schema: vibetype; Owner: ci
+--
+
+REVOKE ALL ON FUNCTION vibetype.trigger_event_check_time_zone() FROM PUBLIC;
 
 
 --

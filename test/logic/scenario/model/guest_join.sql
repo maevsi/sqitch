@@ -117,8 +117,8 @@ BEGIN
 
   PERFORM vibetype_test.invoker_set(accountA);
 
-  INSERT INTO vibetype.event(created_by, name, slug, start, visibility, guest_count_maximum)
-  VALUES (accountA, 'Event by A', 'event-by-a', '2025-06-01 20:00', 'public', 1)
+  INSERT INTO vibetype.event(created_by, name, slug, start, visibility, guest_count_maximum, time_zone)
+  VALUES (accountA, 'Event by A', 'event-by-a', '2025-06-01 20:00', 'public', 1, 'Europe/Berlin')
   RETURNING id INTO eventA;
 
   BEGIN

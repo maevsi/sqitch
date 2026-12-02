@@ -14,8 +14,8 @@ BEGIN
   PERFORM vibetype_test.invoker_set(_account_id);
 
   -- prepare event
-  INSERT INTO vibetype.event(created_by, name, slug, start, visibility)
-    VALUES (_account_id, 'event', 'event', CURRENT_TIMESTAMP, 'public'::vibetype.event_visibility)
+  INSERT INTO vibetype.event(created_by, name, slug, start, visibility, time_zone)
+    VALUES (_account_id, 'event', 'event', CURRENT_TIMESTAMP, 'public'::vibetype.event_visibility, 'Europe/Berlin')
     RETURNING id INTO _event_id;
   PERFORM vibetype_test.event_update_address_coordinates(_event_id, 50.113, 8.650); -- Somewhere in Frankfurt
 
@@ -65,8 +65,8 @@ BEGIN
   PERFORM vibetype_test.invoker_set(_account_id);
 
   -- prepare event
-  INSERT INTO vibetype.event(created_by, name, slug, start, visibility)
-    VALUES (_account_id, 'event', 'event', CURRENT_TIMESTAMP, 'public'::vibetype.event_visibility)
+  INSERT INTO vibetype.event(created_by, name, slug, start, visibility, time_zone)
+    VALUES (_account_id, 'event', 'event', CURRENT_TIMESTAMP, 'public'::vibetype.event_visibility, 'Europe/Berlin')
     RETURNING id INTO _event_id;
   PERFORM vibetype_test.event_update_address_coordinates(_event_id, 50.113, 8.650); -- Somewhere in Frankfurt
 

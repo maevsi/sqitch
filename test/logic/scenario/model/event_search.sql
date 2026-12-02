@@ -206,11 +206,11 @@ BEGIN
 
   PERFORM vibetype_test.invoker_set(accountA);
 
-  INSERT INTO vibetype.event (created_by, name, slug, start, "end", visibility) VALUES
-    (accountA, 'Ended Explicit', 'ended-explicit', now() - interval '3 hours', now() - interval '1 hour', 'public'),
-    (accountA, 'Ended Implicit', 'ended-implicit', now() - interval '1 hour', NULL, 'public'),
-    (accountA, 'Upcoming Explicit', 'upcoming-explicit', now() - interval '1 hour', now() + interval '1 hour', 'public'),
-    (accountA, 'Upcoming Implicit', 'upcoming-implicit', now() + interval '1 hour', NULL, 'public');
+  INSERT INTO vibetype.event (created_by, name, slug, start, "end", visibility, time_zone) VALUES
+    (accountA, 'Ended Explicit', 'ended-explicit', now() - interval '3 hours', now() - interval '1 hour', 'public', 'Europe/Berlin'),
+    (accountA, 'Ended Implicit', 'ended-implicit', now() - interval '1 hour', NULL, 'public', 'Europe/Berlin'),
+    (accountA, 'Upcoming Explicit', 'upcoming-explicit', now() - interval '1 hour', now() + interval '1 hour', 'public', 'Europe/Berlin'),
+    (accountA, 'Upcoming Implicit', 'upcoming-implicit', now() + interval '1 hour', NULL, 'public', 'Europe/Berlin');
 
   SELECT id INTO eventEndedExplicit FROM vibetype.event WHERE slug = 'ended-explicit';
   SELECT id INTO eventEndedImplicit FROM vibetype.event WHERE slug = 'ended-implicit';

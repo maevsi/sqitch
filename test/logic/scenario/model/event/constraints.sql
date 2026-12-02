@@ -13,8 +13,8 @@ BEGIN
   accountA := vibetype_test.account_registration_verified('a', 'a@example.com');
   PERFORM vibetype_test.invoker_set(accountA);
 
-  INSERT INTO vibetype.event(created_by, name, slug, start, visibility, description)
-  VALUES (accountA, 'Test Event', 'test-event', NOW(), 'public', description_10000)
+  INSERT INTO vibetype.event(created_by, name, slug, start, visibility, description, time_zone)
+  VALUES (accountA, 'Test Event', 'test-event', NOW(), 'public', description_10000, 'Europe/Berlin')
   RETURNING id INTO event_id;
 
   IF event_id IS NULL THEN
@@ -34,8 +34,8 @@ BEGIN
   PERFORM vibetype_test.invoker_set(accountA);
 
   BEGIN
-    INSERT INTO vibetype.event(created_by, name, slug, start, visibility, description)
-    VALUES (accountA, 'Test Event', 'test-event', NOW(), 'public', description_10001);
+    INSERT INTO vibetype.event(created_by, name, slug, start, visibility, description, time_zone)
+    VALUES (accountA, 'Test Event', 'test-event', NOW(), 'public', description_10001, 'Europe/Berlin');
     RAISE EXCEPTION 'Test failed (event_insert_description_too_long): description with 10001 characters accepted';
   EXCEPTION
     WHEN check_violation THEN
@@ -57,8 +57,8 @@ BEGIN
   accountA := vibetype_test.account_registration_verified('a', 'a@example.com');
   PERFORM vibetype_test.invoker_set(accountA);
 
-  INSERT INTO vibetype.event(created_by, name, slug, start, visibility)
-  VALUES (accountA, name_100, 'test-event', NOW(), 'public')
+  INSERT INTO vibetype.event(created_by, name, slug, start, visibility, time_zone)
+  VALUES (accountA, name_100, 'test-event', NOW(), 'public', 'Europe/Berlin')
   RETURNING id INTO event_id;
 
   IF event_id IS NULL THEN
@@ -78,8 +78,8 @@ BEGIN
   PERFORM vibetype_test.invoker_set(accountA);
 
   BEGIN
-    INSERT INTO vibetype.event(created_by, name, slug, start, visibility)
-    VALUES (accountA, name_101, 'test-event', NOW(), 'public');
+    INSERT INTO vibetype.event(created_by, name, slug, start, visibility, time_zone)
+    VALUES (accountA, name_101, 'test-event', NOW(), 'public', 'Europe/Berlin');
     RAISE EXCEPTION 'Test failed (event_insert_name_too_long): name with 101 characters accepted';
   EXCEPTION
     WHEN check_violation THEN
@@ -101,8 +101,8 @@ BEGIN
   accountA := vibetype_test.account_registration_verified('a', 'a@example.com');
   PERFORM vibetype_test.invoker_set(accountA);
 
-  INSERT INTO vibetype.event(created_by, name, slug, start, visibility)
-  VALUES (accountA, 'Test Event', slug_100, NOW(), 'public')
+  INSERT INTO vibetype.event(created_by, name, slug, start, visibility, time_zone)
+  VALUES (accountA, 'Test Event', slug_100, NOW(), 'public', 'Europe/Berlin')
   RETURNING id INTO event_id;
 
   IF event_id IS NULL THEN
@@ -122,8 +122,8 @@ BEGIN
   PERFORM vibetype_test.invoker_set(accountA);
 
   BEGIN
-    INSERT INTO vibetype.event(created_by, name, slug, start, visibility)
-    VALUES (accountA, 'Test Event', slug_101, NOW(), 'public');
+    INSERT INTO vibetype.event(created_by, name, slug, start, visibility, time_zone)
+    VALUES (accountA, 'Test Event', slug_101, NOW(), 'public', 'Europe/Berlin');
     RAISE EXCEPTION 'Test failed (event_insert_slug_too_long): slug with 101 characters accepted';
   EXCEPTION
     WHEN check_violation THEN
@@ -145,8 +145,8 @@ BEGIN
   accountA := vibetype_test.account_registration_verified('a', 'a@example.com');
   PERFORM vibetype_test.invoker_set(accountA);
 
-  INSERT INTO vibetype.event(created_by, name, slug, start, visibility, url)
-  VALUES (accountA, 'Test Event', 'test-event', NOW(), 'public', url_2000)
+  INSERT INTO vibetype.event(created_by, name, slug, start, visibility, url, time_zone)
+  VALUES (accountA, 'Test Event', 'test-event', NOW(), 'public', url_2000, 'Europe/Berlin')
   RETURNING id INTO event_id;
 
   IF event_id IS NULL THEN
@@ -166,8 +166,8 @@ BEGIN
   PERFORM vibetype_test.invoker_set(accountA);
 
   BEGIN
-    INSERT INTO vibetype.event(created_by, name, slug, start, visibility, url)
-    VALUES (accountA, 'Test Event', 'test-event', NOW(), 'public', url_2001);
+    INSERT INTO vibetype.event(created_by, name, slug, start, visibility, url, time_zone)
+    VALUES (accountA, 'Test Event', 'test-event', NOW(), 'public', url_2001, 'Europe/Berlin');
     RAISE EXCEPTION 'Test failed (event_insert_url_too_long): url with 2001 characters accepted';
   EXCEPTION
     WHEN check_violation THEN
@@ -187,8 +187,8 @@ BEGIN
   accountA := vibetype_test.account_registration_verified('a', 'a@example.com');
   PERFORM vibetype_test.invoker_set(accountA);
 
-  INSERT INTO vibetype.event(created_by, name, slug, start, "end", visibility)
-  VALUES (accountA, 'Test Event', 'test-event', '2025-06-01 20:00', '2025-06-01 22:00', 'public')
+  INSERT INTO vibetype.event(created_by, name, slug, start, "end", visibility, time_zone)
+  VALUES (accountA, 'Test Event', 'test-event', '2025-06-01 20:00', '2025-06-01 22:00', 'public', 'Europe/Berlin')
   RETURNING id INTO event_id;
 
   IF (SELECT effective_end FROM vibetype.event WHERE id = event_id) IS DISTINCT FROM '2025-06-01 22:00'::TIMESTAMPTZ THEN
@@ -220,8 +220,8 @@ BEGIN
   accountA := vibetype_test.account_registration_verified('a', 'a@example.com');
   PERFORM vibetype_test.invoker_set(accountA);
 
-  INSERT INTO vibetype.event(created_by, name, slug, start, visibility, invitation_text)
-  VALUES (accountA, 'Test Event', 'test-event', NOW(), 'public', text_valid || repeat('a', 1000 - char_length(text_valid)))
+  INSERT INTO vibetype.event(created_by, name, slug, start, visibility, invitation_text, time_zone)
+  VALUES (accountA, 'Test Event', 'test-event', NOW(), 'public', text_valid || repeat('a', 1000 - char_length(text_valid)), 'Europe/Berlin')
   RETURNING id INTO event_id;
 
   IF event_id IS NULL THEN
@@ -244,8 +244,8 @@ BEGIN
 
   FOREACH text_invalid IN ARRAY ARRAY['', repeat('a', 1001), 'Hi {email}', 'Hi {name', 'Hi {{name}}', '{ name}'] LOOP
     BEGIN
-      INSERT INTO vibetype.event(created_by, name, slug, start, visibility, invitation_text)
-      VALUES (accountA, 'Test Event', 'test-event', NOW(), 'public', text_invalid);
+      INSERT INTO vibetype.event(created_by, name, slug, start, visibility, invitation_text, time_zone)
+      VALUES (accountA, 'Test Event', 'test-event', NOW(), 'public', text_invalid, 'Europe/Berlin');
       RAISE EXCEPTION 'Test failed (event_invitation_text_invalid): invitation text "%" accepted', left(text_invalid, 20);
     EXCEPTION
       WHEN check_violation THEN
@@ -254,5 +254,47 @@ BEGIN
   END LOOP;
 END $$;
 ROLLBACK TO SAVEPOINT event_invitation_text_invalid;
+
+-- Test time_zone accepts IANA names and rejects anything else, including its absence
+SAVEPOINT event_time_zone;
+DO $$
+DECLARE
+  accountA UUID;
+  event_id UUID;
+  time_zone_invalid TEXT;
+BEGIN
+  accountA := vibetype_test.account_registration_verified('a', 'a@example.com');
+  PERFORM vibetype_test.invoker_set(accountA);
+
+  BEGIN
+    INSERT INTO vibetype.event(created_by, name, slug, start, visibility)
+    VALUES (accountA, 'Test Event', 'test-event', NOW(), 'public');
+    RAISE EXCEPTION 'Test failed (event_time_zone): an event without time zone accepted';
+  EXCEPTION
+    WHEN check_violation OR not_null_violation THEN
+      NULL;
+  END;
+
+  INSERT INTO vibetype.event(created_by, name, slug, start, visibility, time_zone)
+  VALUES (accountA, 'Test Event', 'test-event', NOW(), 'public', 'Europe/Berlin')
+  RETURNING id INTO event_id;
+
+  UPDATE vibetype.event SET time_zone = 'America/New_York' WHERE id = event_id;
+
+  IF (SELECT time_zone FROM vibetype.event WHERE id = event_id) IS DISTINCT FROM 'America/New_York' THEN
+    RAISE EXCEPTION 'Test failed (event_time_zone): the time zone must be updatable';
+  END IF;
+
+  FOREACH time_zone_invalid IN ARRAY ARRAY['', 'Invalid/Zone', 'europe/berlin', NULL] LOOP
+    BEGIN
+      UPDATE vibetype.event SET time_zone = time_zone_invalid WHERE id = event_id;
+      RAISE EXCEPTION 'Test failed (event_time_zone): time zone "%" accepted', time_zone_invalid;
+    EXCEPTION
+      WHEN check_violation OR not_null_violation THEN
+        NULL;
+    END;
+  END LOOP;
+END $$;
+ROLLBACK TO SAVEPOINT event_time_zone;
 
 ROLLBACK;
