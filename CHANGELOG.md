@@ -1,3 +1,9 @@
+## [14.3.0](https://github.com/maevsi/sqitch/compare/14.2.0...14.3.0) (2026-12-02)
+
+### Features
+
+* **account:** add opt-in discoverability ([#455](https://github.com/maevsi/sqitch/issues/455)) ([2eb55b7](https://github.com/maevsi/sqitch/commit/2eb55b7dc1f5a78a15c8eaac1cac329037603166))
+
 ## [14.2.0](https://github.com/maevsi/sqitch/compare/14.1.0...14.2.0) (2026-12-02)
 
 ### Features
