@@ -148,24 +148,32 @@ ROLLBACK TO SAVEPOINT event_nearby_block;
 
 SAVEPOINT event_nearby_anonymous;
 DO $$
+DECLARE
+  _account UUID;
+  _private UUID;
+  _public UUID;
+  _result UUID[];
 BEGIN
+  _account := vibetype_test.account_registration_verified('a', 'a@example.com');
+
+  _private := vibetype_test.event_create(_account, 'Private', 'private', '2099-06-01 20:00', 'private');
+  _public := vibetype_test.event_create(_account, 'Public', 'public', '2099-06-01 20:00', 'public');
+  PERFORM vibetype_test.invoker_set(_account);
+  UPDATE vibetype.event SET is_in_person = TRUE WHERE id IN (_private, _public);
+  PERFORM vibetype_test.event_update_address_coordinates(_private, 50.0, 8.0);
+  PERFORM vibetype_test.event_update_address_coordinates(_public, 50.0, 8.0);
+
   PERFORM vibetype_test.invoker_set_anonymous();
 
-  BEGIN
-    PERFORM vibetype.event_nearby(50.0, 8.0, 1000);
-    RAISE EXCEPTION 'Test failed (event_nearby_anonymous): anonymous invoker was able to call event_nearby.';
-  EXCEPTION
-    WHEN insufficient_privilege THEN
-      NULL;
-  END;
+  _result := ARRAY(SELECT id FROM vibetype.event_nearby(50.0, 8.0, 1000));
+  IF _result IS DISTINCT FROM ARRAY[_public] THEN
+    RAISE EXCEPTION 'Test failed (event_nearby_anonymous): expected only the public event, got %', _result;
+  END IF;
 
-  BEGIN
-    PERFORM vibetype.event_nearby_match(50.0, 8.0, 1000);
-    RAISE EXCEPTION 'Test failed (event_nearby_anonymous): anonymous invoker was able to call event_nearby_match.';
-  EXCEPTION
-    WHEN insufficient_privilege THEN
-      NULL;
-  END;
+  _result := ARRAY(SELECT event_id FROM vibetype.event_nearby_match(50.0, 8.0, 1000));
+  IF _result IS DISTINCT FROM ARRAY[_public] THEN
+    RAISE EXCEPTION 'Test failed (event_nearby_anonymous): event_nearby_match should only reveal the public event, got %', _result;
+  END IF;
 END $$;
 ROLLBACK TO SAVEPOINT event_nearby_anonymous;
 

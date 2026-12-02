@@ -9233,6 +9233,7 @@ GRANT ALL ON FUNCTION vibetype.event_invitation_link_redeem(invitation_link_id u
 
 REVOKE ALL ON FUNCTION vibetype.event_nearby(latitude double precision, longitude double precision, radius double precision, include_ended boolean) FROM PUBLIC;
 GRANT ALL ON FUNCTION vibetype.event_nearby(latitude double precision, longitude double precision, radius double precision, include_ended boolean) TO vibetype_account;
+GRANT ALL ON FUNCTION vibetype.event_nearby(latitude double precision, longitude double precision, radius double precision, include_ended boolean) TO vibetype_anonymous;
 
 
 --
@@ -9241,6 +9242,7 @@ GRANT ALL ON FUNCTION vibetype.event_nearby(latitude double precision, longitude
 
 REVOKE ALL ON FUNCTION vibetype.event_nearby_match(latitude double precision, longitude double precision, radius double precision) FROM PUBLIC;
 GRANT ALL ON FUNCTION vibetype.event_nearby_match(latitude double precision, longitude double precision, radius double precision) TO vibetype_account;
+GRANT ALL ON FUNCTION vibetype.event_nearby_match(latitude double precision, longitude double precision, radius double precision) TO vibetype_anonymous;
 
 
 --
