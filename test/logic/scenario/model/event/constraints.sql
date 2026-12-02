@@ -255,4 +255,41 @@ BEGIN
 END $$;
 ROLLBACK TO SAVEPOINT event_invitation_text_invalid;
 
+-- Test time_zone defaults, accepts IANA names and rejects anything else
+SAVEPOINT event_time_zone;
+DO $$
+DECLARE
+  accountA UUID;
+  event_id UUID;
+  time_zone_invalid TEXT;
+BEGIN
+  accountA := vibetype_test.account_registration_verified('a', 'a@example.com');
+  PERFORM vibetype_test.invoker_set(accountA);
+
+  INSERT INTO vibetype.event(created_by, name, slug, start, visibility)
+  VALUES (accountA, 'Test Event', 'test-event', NOW(), 'public')
+  RETURNING id INTO event_id;
+
+  IF (SELECT time_zone FROM vibetype.event WHERE id = event_id) IS DISTINCT FROM 'Europe/Berlin' THEN
+    RAISE EXCEPTION 'Test failed (event_time_zone): the time zone must default to Europe/Berlin';
+  END IF;
+
+  UPDATE vibetype.event SET time_zone = 'America/New_York' WHERE id = event_id;
+
+  IF (SELECT time_zone FROM vibetype.event WHERE id = event_id) IS DISTINCT FROM 'America/New_York' THEN
+    RAISE EXCEPTION 'Test failed (event_time_zone): the time zone must be updatable';
+  END IF;
+
+  FOREACH time_zone_invalid IN ARRAY ARRAY['', 'Invalid/Zone', 'europe/berlin', NULL] LOOP
+    BEGIN
+      UPDATE vibetype.event SET time_zone = time_zone_invalid WHERE id = event_id;
+      RAISE EXCEPTION 'Test failed (event_time_zone): time zone "%" accepted', time_zone_invalid;
+    EXCEPTION
+      WHEN check_violation OR not_null_violation THEN
+        NULL;
+    END;
+  END LOOP;
+END $$;
+ROLLBACK TO SAVEPOINT event_time_zone;
+
 ROLLBACK;
