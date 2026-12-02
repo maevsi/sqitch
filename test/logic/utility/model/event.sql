@@ -10,8 +10,8 @@ DECLARE
 BEGIN
   PERFORM vibetype_test.invoker_set(_created_by);
 
-  INSERT INTO vibetype.event(created_by, name, slug, start, visibility)
-  VALUES (_created_by, _name, _slug, _start::TIMESTAMP WITH TIME ZONE, _visibility::vibetype.event_visibility)
+  INSERT INTO vibetype.event(created_by, name, slug, start, visibility, time_zone)
+  VALUES (_created_by, _name, _slug, _start::TIMESTAMP WITH TIME ZONE, _visibility::vibetype.event_visibility, 'Europe/Berlin')
   RETURNING id INTO _id;
 
   PERFORM vibetype_test.invoker_set_previous();

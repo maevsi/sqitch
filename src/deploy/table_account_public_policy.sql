@@ -2,7 +2,7 @@ BEGIN;
 
 GRANT SELECT ON TABLE vibetype.account TO vibetype_account, vibetype_anonymous;
 -- `@behavior -update` only hides a column from GraphQL, so writes are granted per column.
-GRANT UPDATE (description, display_name, imprint_url) ON TABLE vibetype.account TO vibetype_account;
+GRANT UPDATE (description, display_name, imprint_url, is_discoverable) ON TABLE vibetype.account TO vibetype_account;
 
 ALTER TABLE vibetype.account ENABLE ROW LEVEL SECURITY;
 

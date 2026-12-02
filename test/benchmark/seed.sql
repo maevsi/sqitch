@@ -75,7 +75,7 @@ CREATE TEMP TABLE _benchmark_accounts AS
   WHERE username LIKE 'benchmark-user-%';
 
 -- 100 events: first 20 accounts each organize 5 events
-INSERT INTO vibetype.event (name, slug, visibility, start, "end", guest_count_maximum, created_by, description, language)
+INSERT INTO vibetype.event (name, slug, visibility, start, "end", guest_count_maximum, created_by, description, language, time_zone)
   SELECT
     'Benchmark Event ' || event_num,
     'benchmark-event-' || event_num,
@@ -85,7 +85,8 @@ INSERT INTO vibetype.event (name, slug, visibility, start, "end", guest_count_ma
     CASE WHEN event_num % 10 = 0 THEN 50 ELSE NULL END,
     a.id,
     'Description for benchmark event ' || event_num || '. Performance test under row-level security.',
-    CASE WHEN event_num % 2 = 0 THEN 'en' ELSE 'de' END::vibetype.language
+    CASE WHEN event_num % 2 = 0 THEN 'en' ELSE 'de' END::vibetype.language,
+    'Europe/Berlin'
   FROM (
     SELECT
       ((organizer_seq - 1) * 5 + event_offset) AS event_num,
@@ -98,7 +99,7 @@ INSERT INTO vibetype.event (name, slug, visibility, start, "end", guest_count_ma
 DO $$ BEGIN RAISE NOTICE 'Seeded 100 events'; END $$;
 
 -- 50 upcoming events relative to now(), as every event above lies in the past: first 10 accounts each organize 5, the odd ones without an end
-INSERT INTO vibetype.event (name, slug, visibility, start, "end", created_by, description, language)
+INSERT INTO vibetype.event (name, slug, visibility, start, "end", created_by, description, language, time_zone)
   SELECT
     'Benchmark Upcoming Event ' || event_num,
     'benchmark-upcoming-event-' || event_num,
@@ -107,7 +108,8 @@ INSERT INTO vibetype.event (name, slug, visibility, start, "end", created_by, de
     CASE WHEN event_num % 2 = 0 THEN now() + (event_num || ' hours')::INTERVAL + '4 hours'::INTERVAL END,
     a.id,
     'Description for upcoming benchmark event ' || event_num || '. Performance test under row-level security.',
-    CASE WHEN event_num % 2 = 0 THEN 'en' ELSE 'de' END::vibetype.language
+    CASE WHEN event_num % 2 = 0 THEN 'en' ELSE 'de' END::vibetype.language,
+    'Europe/Berlin'
   FROM (
     SELECT
       ((organizer_seq - 1) * 5 + event_offset) AS event_num,
@@ -250,7 +252,7 @@ BEGIN
   DROP TABLE _benchmark_skewed_accounts;
 
   -- benchmark-organizer-large: 500 events (every 5th has a guest limit, every 10th is nearly full).
-  INSERT INTO vibetype.event (id, name, slug, visibility, start, "end", guest_count_maximum, created_by, description, language)
+  INSERT INTO vibetype.event (id, name, slug, visibility, start, "end", guest_count_maximum, created_by, description, language, time_zone)
     SELECT
       md5('benchmark-large-event-' || e)::UUID,
       'Benchmark Large Event ' || e,
@@ -261,7 +263,8 @@ BEGIN
       CASE WHEN e % 10 = 0 THEN 80 WHEN e % 5 = 0 THEN 1000 ELSE NULL END,
       md5('benchmark-persona-organizer-large')::UUID,
       'Description for large benchmark event ' || e || '. Performance test under row-level security.',
-      'en'::vibetype.language
+      'en'::vibetype.language,
+      'Europe/Berlin'
     FROM generate_series(1, 500) AS e;
 
   -- 2000 contacts owned by the organizer; each event invites 80 of them, which makes 40000 guests.
@@ -296,7 +299,7 @@ BEGIN
       md5('benchmark-invitation-organizer-' || o)::UUID
     FROM generate_series(1, 300) AS o;
 
-  INSERT INTO vibetype.event (id, name, slug, visibility, start, "end", guest_count_maximum, created_by, description, language)
+  INSERT INTO vibetype.event (id, name, slug, visibility, start, "end", guest_count_maximum, created_by, description, language, time_zone)
     SELECT
       md5('benchmark-invitation-event-' || n)::UUID,
       'Benchmark Invitation Event ' || n,
@@ -307,7 +310,8 @@ BEGIN
       CASE WHEN n % 10 = 0 THEN 50 ELSE NULL END,
       md5('benchmark-invitation-organizer-' || ((n - 1) % 300 + 1))::UUID,
       'Description for invitation benchmark event ' || n || '. Performance test under row-level security.',
-      'en'::vibetype.language
+      'en'::vibetype.language,
+      'Europe/Berlin'
     FROM generate_series(1, 3000) AS n;
 
   INSERT INTO vibetype.guest (id, contact_id, event_id)

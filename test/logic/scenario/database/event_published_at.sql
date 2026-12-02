@@ -14,8 +14,8 @@ BEGIN
   accountA := vibetype_test.account_registration_verified('a', 'a@example.com');
 
   -- insert with a past value
-  INSERT INTO vibetype.event (name, slug, start, visibility, created_by, published_at)
-  VALUES ('Past', 'past', '2025-06-01 20:00', 'public', accountA, _past)
+  INSERT INTO vibetype.event (name, slug, start, visibility, created_by, published_at, time_zone)
+  VALUES ('Past', 'past', '2025-06-01 20:00', 'public', accountA, _past, 'Europe/Berlin')
   RETURNING id, published_at INTO eventA, _value;
   IF _value IS DISTINCT FROM CURRENT_TIMESTAMP THEN
     RAISE EXCEPTION 'Test failed (event_published_at_trigger): an inserted past value should be replaced by now, got %', _value;
@@ -23,15 +23,15 @@ BEGIN
   DELETE FROM vibetype.event WHERE id = eventA;
 
   -- insert with NULL and future values
-  INSERT INTO vibetype.event (name, slug, start, visibility, created_by, published_at)
-  VALUES ('Null', 'null', '2025-06-01 20:00', 'public', accountA, NULL)
+  INSERT INTO vibetype.event (name, slug, start, visibility, created_by, published_at, time_zone)
+  VALUES ('Null', 'null', '2025-06-01 20:00', 'public', accountA, NULL, 'Europe/Berlin')
   RETURNING published_at INTO _value;
   IF _value IS NOT NULL THEN
     RAISE EXCEPTION 'Test failed (event_published_at_trigger): an inserted NULL should be kept, got %', _value;
   END IF;
 
-  INSERT INTO vibetype.event (name, slug, start, visibility, created_by, published_at)
-  VALUES ('Future', 'future', '2025-06-01 20:00', 'public', accountA, _future)
+  INSERT INTO vibetype.event (name, slug, start, visibility, created_by, published_at, time_zone)
+  VALUES ('Future', 'future', '2025-06-01 20:00', 'public', accountA, _future, 'Europe/Berlin')
   RETURNING id, published_at INTO eventA, _value;
   IF _value IS DISTINCT FROM _future THEN
     RAISE EXCEPTION 'Test failed (event_published_at_trigger): an inserted future value should be kept, got %', _value;

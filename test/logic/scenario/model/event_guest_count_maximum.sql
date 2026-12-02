@@ -35,8 +35,8 @@ BEGIN
   PERFORM vibetype_test.invoker_set(accountA);
 
   -- Create event with guest count maximum
-  INSERT INTO vibetype.event (created_by, name, slug, start, visibility, guest_count_maximum)
-  VALUES (accountA, 'Limited Event', 'limited-event', '2025-06-01 20:00', 'public', 50)
+  INSERT INTO vibetype.event (created_by, name, slug, start, visibility, guest_count_maximum, time_zone)
+  VALUES (accountA, 'Limited Event', 'limited-event', '2025-06-01 20:00', 'public', 50, 'Europe/Berlin')
   RETURNING id INTO eventA;
 
   maxCount := vibetype.event_guest_count_maximum(eventA);
@@ -62,8 +62,8 @@ BEGIN
   PERFORM vibetype_test.invoker_set(accountA);
 
   -- Create private event
-  INSERT INTO vibetype.event (created_by, name, slug, start, visibility, guest_count_maximum)
-  VALUES (accountA, 'Private Event', 'private-event', '2025-06-01 20:00', 'private', 30)
+  INSERT INTO vibetype.event (created_by, name, slug, start, visibility, guest_count_maximum, time_zone)
+  VALUES (accountA, 'Private Event', 'private-event', '2025-06-01 20:00', 'private', 30, 'Europe/Berlin')
   RETURNING id INTO eventA;
 
   PERFORM vibetype_test.invoker_set(accountB);
@@ -89,8 +89,8 @@ BEGIN
   PERFORM vibetype_test.invoker_set(accountA);
 
   -- Create private event
-  INSERT INTO vibetype.event (created_by, name, slug, start, visibility, guest_count_maximum)
-  VALUES (accountA, 'Private Event', 'private-event', '2025-06-01 20:00', 'private', 25)
+  INSERT INTO vibetype.event (created_by, name, slug, start, visibility, guest_count_maximum, time_zone)
+  VALUES (accountA, 'Private Event', 'private-event', '2025-06-01 20:00', 'private', 25, 'Europe/Berlin')
   RETURNING id INTO eventA;
 
   maxCount := vibetype.event_guest_count_maximum(eventA);
