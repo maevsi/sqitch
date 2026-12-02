@@ -1507,6 +1507,7 @@ CREATE TABLE vibetype.event (
     "end" timestamp with time zone,
     feedback_deadline timestamp with time zone,
     guest_count_maximum integer,
+    invitation_text text,
     is_archived boolean DEFAULT false NOT NULL,
     is_in_person boolean,
     is_remote boolean,
@@ -1523,8 +1524,6 @@ CREATE TABLE vibetype.event (
     guest_count integer DEFAULT 0 NOT NULL,
     guest_count_accepted integer DEFAULT 0 NOT NULL,
     effective_end timestamp with time zone GENERATED ALWAYS AS (COALESCE("end", start)) STORED,
-    invitation_text text,
-    time_zone text DEFAULT 'Europe/Berlin'::text NOT NULL,
     CONSTRAINT event_description_check CHECK (((char_length(description) > 0) AND (char_length(description) <= 10000))),
     CONSTRAINT event_guest_count_maximum_check CHECK ((guest_count_maximum > 0)),
     CONSTRAINT event_invitation_text_check CHECK ((((char_length(invitation_text) >= 1) AND (char_length(invitation_text) <= 1000)) AND (invitation_text !~ '\{(?!(event|link|name|organizer|start)\})'::text))),
@@ -1584,6 +1583,15 @@ COMMENT ON COLUMN vibetype.event.feedback_deadline IS 'The point in time from wh
 --
 
 COMMENT ON COLUMN vibetype.event.guest_count_maximum IS 'The event''s maximum guest count. Must be greater than 0.';
+
+
+--
+-- Name: COLUMN event.invitation_text; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON COLUMN vibetype.event.invitation_text IS 'The text an organizer shares along with a guest''s invitation link, in place of the default text when not `NULL`. Must be non-empty and not exceed 1,000 characters.
+
+Curly braces may only open one of the placeholders `{event}`, `{link}`, `{name}`, `{organizer}` and `{start}`, which the client replaces with the event''s name, the invitation link, the guest''s name, the organizer''s name and the event''s start.';
 
 
 --
@@ -1693,22 +1701,6 @@ The number of seats taken by guests whose effective feedback is accepted, the or
 
 COMMENT ON COLUMN vibetype.event.effective_end IS '@behavior -*
 The event''s end date and time, falling back to its start when no explicit end is set.';
-
-
---
--- Name: COLUMN event.invitation_text; Type: COMMENT; Schema: vibetype; Owner: ci
---
-
-COMMENT ON COLUMN vibetype.event.invitation_text IS 'The text an organizer shares along with a guest''s invitation link, in place of the default text when not `NULL`. Must be non-empty and not exceed 1,000 characters.
-
-Curly braces may only open one of the placeholders `{event}`, `{link}`, `{name}`, `{organizer}` and `{start}`, which the client replaces with the event''s name, the invitation link, the guest''s name, the organizer''s name and the event''s start.';
-
-
---
--- Name: COLUMN event.time_zone; Type: COMMENT; Schema: vibetype; Owner: ci
---
-
-COMMENT ON COLUMN vibetype.event.time_zone IS 'The time zone in which the event takes place, in IANA format, e.g. `Europe/Berlin` or `America/New_York`. Its start and end are shown in it, so that they read the same for every viewer.';
 
 
 --
@@ -9094,6 +9086,13 @@ GRANT INSERT(guest_count_maximum),UPDATE(guest_count_maximum) ON TABLE vibetype.
 
 
 --
+-- Name: COLUMN event.invitation_text; Type: ACL; Schema: vibetype; Owner: ci
+--
+
+GRANT INSERT(invitation_text),UPDATE(invitation_text) ON TABLE vibetype.event TO vibetype_account;
+
+
+--
 -- Name: COLUMN event.is_archived; Type: ACL; Schema: vibetype; Owner: ci
 --
 
@@ -9182,20 +9181,6 @@ GRANT INSERT(created_at),UPDATE(created_at) ON TABLE vibetype.event TO vibetype_
 --
 
 GRANT INSERT(created_by),UPDATE(created_by) ON TABLE vibetype.event TO vibetype_account;
-
-
---
--- Name: COLUMN event.invitation_text; Type: ACL; Schema: vibetype; Owner: ci
---
-
-GRANT INSERT(invitation_text),UPDATE(invitation_text) ON TABLE vibetype.event TO vibetype_account;
-
-
---
--- Name: COLUMN event.time_zone; Type: ACL; Schema: vibetype; Owner: ci
---
-
-GRANT INSERT(time_zone),UPDATE(time_zone) ON TABLE vibetype.event TO vibetype_account;
 
 
 --

@@ -187,9 +187,9 @@ BEGIN
 
   PERFORM vibetype_test.invoker_set(accountA);
 
-  INSERT INTO vibetype.event (created_by, name, slug, start, visibility) VALUES
-    (accountA, 'Anonymous Public', 'anonymous-public', now() + interval '1 hour', 'public'),
-    (accountA, 'Anonymous Private', 'anonymous-private', now() + interval '1 hour', 'private');
+  INSERT INTO vibetype.event (created_by, name, slug, start, visibility, time_zone) VALUES
+    (accountA, 'Anonymous Public', 'anonymous-public', now() + interval '1 hour', 'public', 'Europe/Berlin'),
+    (accountA, 'Anonymous Private', 'anonymous-private', now() + interval '1 hour', 'private', 'Europe/Berlin');
 
   SELECT id INTO eventPublic FROM vibetype.event WHERE slug = 'anonymous-public';
   SELECT id INTO eventPrivate FROM vibetype.event WHERE slug = 'anonymous-private';

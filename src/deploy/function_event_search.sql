@@ -69,7 +69,8 @@ $$;
 COMMENT ON FUNCTION vibetype.event_search_match(TEXT) IS E'@behavior -*\nReturns ids of events matching the given query by prefix or by name trigram similarity, with their relevance score.';
 
 REVOKE ALL ON FUNCTION vibetype.event_search_match(TEXT) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION vibetype.event_search_match(TEXT) TO vibetype_account;
+-- Anonymous invokers can already list every public event, so searching them reveals nothing more; event_search() joins vibetype.event, whose policies still drop every event the invoker may not see.
+GRANT EXECUTE ON FUNCTION vibetype.event_search_match(TEXT) TO vibetype_account, vibetype_anonymous;
 
 CREATE FUNCTION vibetype.event_search(query text, include_ended boolean DEFAULT false) RETURNS SETOF vibetype.event
     LANGUAGE sql STABLE
@@ -93,6 +94,6 @@ COMMENT ON FUNCTION vibetype.event_search(TEXT, BOOLEAN) IS 'Searches events by 
 
 GRANT EXECUTE ON FUNCTION similarity(TEXT, TEXT) TO vibetype_account;
 GRANT EXECUTE ON FUNCTION similarity_op(TEXT, TEXT) TO vibetype_account;
-GRANT EXECUTE ON FUNCTION vibetype.event_search(TEXT, BOOLEAN) TO vibetype_account;
+GRANT EXECUTE ON FUNCTION vibetype.event_search(TEXT, BOOLEAN) TO vibetype_account, vibetype_anonymous;
 
 COMMIT;
