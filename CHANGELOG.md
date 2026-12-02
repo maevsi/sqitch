@@ -1,3 +1,13 @@
+## [15.0.0-beta.2](https://github.com/maevsi/sqitch/compare/15.0.0-beta.1...15.0.0-beta.2) (2026-12-02)
+
+### ⚠ BREAKING CHANGES
+
+* **event:** require a time zone (#460)
+
+### Features
+
+* **event:** require a time zone ([#460](https://github.com/maevsi/sqitch/issues/460)) ([83d7b97](https://github.com/maevsi/sqitch/commit/83d7b97ead6bc5ce1d368fdc71dc4923158b507c))
+
 ## [15.0.0-beta.1](https://github.com/maevsi/sqitch/compare/14.1.0...15.0.0-beta.1) (2026-12-02)
 
 ### ⚠ BREAKING CHANGES
