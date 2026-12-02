@@ -82,18 +82,46 @@ ROLLBACK TO SAVEPOINT account_search_order;
 
 SAVEPOINT account_search_anonymous;
 DO $$
+DECLARE
+  _account_discoverable UUID;
+  _account_hidden UUID;
+  _search_result TEXT[];
 BEGIN
-  PERFORM vibetype_test.invoker_set_anonymous();
+  _account_discoverable := vibetype_test.account_registration_verified('discofinda', 'discofinda@example.com');
+  _account_hidden := vibetype_test.account_registration_verified('discofindb', 'discofindb@example.com');
 
-  BEGIN
-    PERFORM vibetype.account_search('a');
-    RAISE EXCEPTION 'Test failed (account_search_anonymous): anonymous invoker was able to search accounts.';
-  EXCEPTION
-    WHEN insufficient_privilege THEN
-      NULL;
-    WHEN OTHERS THEN
-      RAISE;
-  END;
+  IF (SELECT is_discoverable FROM vibetype.account WHERE id = _account_discoverable) THEN
+    RAISE EXCEPTION 'Test failed (account_search_anonymous): accounts are discoverable by default.';
+  END IF;
+
+  -- Only the owner may change the setting.
+  PERFORM vibetype_test.invoker_set(_account_hidden);
+  UPDATE vibetype.account SET is_discoverable = true WHERE id = _account_discoverable;
+  PERFORM vibetype_test.invoker_set(_account_discoverable);
+  UPDATE vibetype.account SET is_discoverable = true WHERE id = _account_discoverable;
+  PERFORM vibetype_test.invoker_set_empty();
+
+  IF (SELECT is_discoverable FROM vibetype.account WHERE id = _account_hidden) THEN
+    RAISE EXCEPTION 'Test failed (account_search_anonymous): another account changed the setting.';
+  END IF;
+
+  -- Signed in, both accounts are found.
+  PERFORM vibetype_test.invoker_set(_account_hidden);
+  _search_result := ARRAY(SELECT username FROM vibetype.account_search('discofind') ORDER BY username);
+  IF _search_result <> ARRAY['discofinda', 'discofindb'] THEN
+    RAISE EXCEPTION E'Test failed (account_search_anonymous): signed-in invoker does not find every account.\nReturned: %', _search_result;
+  END IF;
+
+  -- Signed out, only the discoverable account is found, also through the definer function.
+  PERFORM vibetype_test.invoker_set_anonymous();
+  _search_result := ARRAY(SELECT username FROM vibetype.account_search('discofind') ORDER BY username);
+  IF _search_result <> ARRAY['discofinda'] THEN
+    RAISE EXCEPTION E'Test failed (account_search_anonymous): anonymous invoker does not find exactly the discoverable account.\nReturned: %', _search_result;
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM vibetype.account_search_match('discofind') WHERE account_id = _account_hidden) THEN
+    RAISE EXCEPTION 'Test failed (account_search_anonymous): account_search_match returned an account that is not discoverable.';
+  END IF;
 END $$;
 ROLLBACK TO SAVEPOINT account_search_anonymous;
 
@@ -133,17 +161,9 @@ ROLLBACK TO SAVEPOINT account_search_block;
 SAVEPOINT account_search_match_anonymous;
 DO $$
 BEGIN
-  PERFORM vibetype_test.invoker_set_anonymous();
-
-  BEGIN
-    PERFORM vibetype.account_search_match('a');
-    RAISE EXCEPTION 'Test failed (account_search_match_anonymous): anonymous invoker was able to execute account_search_match.';
-  EXCEPTION
-    WHEN insufficient_privilege THEN
-      NULL;
-    WHEN OTHERS THEN
-      RAISE;
-  END;
+  IF pg_catalog.has_function_privilege('public', 'vibetype.account_search_match(TEXT)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Test failed (account_search_match_anonymous): PUBLIC can execute account_search_match.';
+  END IF;
 END $$;
 ROLLBACK TO SAVEPOINT account_search_match_anonymous;
 
