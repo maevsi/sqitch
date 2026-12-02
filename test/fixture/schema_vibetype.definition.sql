@@ -625,6 +625,7 @@ CREATE TABLE vibetype.account (
     imprint_url text,
     username text NOT NULL COLLATE pg_catalog.unicode,
     display_name text,
+    is_discoverable boolean DEFAULT false NOT NULL,
     CONSTRAINT account_description_check CHECK ((char_length(description) <= 1000)),
     CONSTRAINT account_display_name_check CHECK (((char_length(display_name) > 0) AND (char_length(display_name) <= 100))),
     CONSTRAINT account_imprint_url_check CHECK (((char_length(imprint_url) <= 2000) AND (imprint_url ~ '^https://[^[:space:]]+$'::text))),
@@ -680,6 +681,13 @@ COMMENT ON COLUMN vibetype.account.display_name IS 'The account''s display name,
 
 
 --
+-- Name: COLUMN account.is_discoverable; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON COLUMN vibetype.account.is_discoverable IS 'Whether signed-out visitors and search engines may find the account, through account search and the sitemap. Signed-in accounts find every account they are not blocked from regardless. Opening the account by its username works either way.';
+
+
+--
 -- Name: account_search(text); Type: FUNCTION; Schema: vibetype; Owner: ci
 --
 
@@ -701,7 +709,7 @@ ALTER FUNCTION vibetype.account_search(query text) OWNER TO ci;
 -- Name: FUNCTION account_search(query text); Type: COMMENT; Schema: vibetype; Owner: ci
 --
 
-COMMENT ON FUNCTION vibetype.account_search(query text) IS 'Returns accounts with a username containing a given substring, closest matches first.
+COMMENT ON FUNCTION vibetype.account_search(query text) IS 'Returns accounts with a username containing a given substring, closest matches first. Signed out, only discoverable accounts are returned.
 Ordering is fully deterministic, so paginate through results via the GraphQL connection arguments rather than assuming a fixed result size.
 Queries under 3 characters match few trigrams and so scan a larger share of the index; keep that in mind if this backs search-as-you-type.';
 
@@ -721,7 +729,8 @@ CREATE FUNCTION vibetype.account_search_match(query text) RETURNS TABLE(account_
   WHERE
     a.username ILIKE '%' || account_search_match.query || '%'
     -- NOT IN over an uncorrelated subquery becomes a hashed subplan evaluated once, rather than calling account_block_ids() per candidate row.
-    AND a.id NOT IN (SELECT unnest(vibetype_private.account_block_ids()));
+    AND a.id NOT IN (SELECT unnest(vibetype_private.account_block_ids()))
+    AND (vibetype.invoker_account_id() IS NOT NULL OR a.is_discoverable);
 $$;
 
 
@@ -732,7 +741,7 @@ ALTER FUNCTION vibetype.account_search_match(query text) OWNER TO ci;
 --
 
 COMMENT ON FUNCTION vibetype.account_search_match(query text) IS '@behavior -*
-Returns ids of accounts with a username containing the given substring, excluding accounts blocked by or blocking the invoker, with their trigram similarity to the query.';
+Returns ids of accounts with a username containing the given substring, excluding accounts blocked by or blocking the invoker and, for signed-out invokers, accounts that are not discoverable, with their trigram similarity to the query.';
 
 
 --
@@ -1515,6 +1524,7 @@ CREATE TABLE vibetype.event (
     guest_count_accepted integer DEFAULT 0 NOT NULL,
     effective_end timestamp with time zone GENERATED ALWAYS AS (COALESCE("end", start)) STORED,
     invitation_text text,
+    time_zone text DEFAULT 'Europe/Berlin'::text NOT NULL,
     CONSTRAINT event_description_check CHECK (((char_length(description) > 0) AND (char_length(description) <= 10000))),
     CONSTRAINT event_guest_count_maximum_check CHECK ((guest_count_maximum > 0)),
     CONSTRAINT event_invitation_text_check CHECK ((((char_length(invitation_text) >= 1) AND (char_length(invitation_text) <= 1000)) AND (invitation_text !~ '\{(?!(event|link|name|organizer|start)\})'::text))),
@@ -1692,6 +1702,13 @@ The event''s end date and time, falling back to its start when no explicit end i
 COMMENT ON COLUMN vibetype.event.invitation_text IS 'The text an organizer shares along with a guest''s invitation link, in place of the default text when not `NULL`. Must be non-empty and not exceed 1,000 characters.
 
 Curly braces may only open one of the placeholders `{event}`, `{link}`, `{name}`, `{organizer}` and `{start}`, which the client replaces with the event''s name, the invitation link, the guest''s name, the organizer''s name and the event''s start.';
+
+
+--
+-- Name: COLUMN event.time_zone; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON COLUMN vibetype.event.time_zone IS 'The time zone in which the event takes place, in IANA format, e.g. `Europe/Berlin` or `America/New_York`. Its start and end are shown in it, so that they read the same for every viewer.';
 
 
 --
@@ -8786,11 +8803,19 @@ GRANT UPDATE(display_name) ON TABLE vibetype.account TO vibetype_account;
 
 
 --
+-- Name: COLUMN account.is_discoverable; Type: ACL; Schema: vibetype; Owner: ci
+--
+
+GRANT UPDATE(is_discoverable) ON TABLE vibetype.account TO vibetype_account;
+
+
+--
 -- Name: FUNCTION account_search(query text); Type: ACL; Schema: vibetype; Owner: ci
 --
 
 REVOKE ALL ON FUNCTION vibetype.account_search(query text) FROM PUBLIC;
 GRANT ALL ON FUNCTION vibetype.account_search(query text) TO vibetype_account;
+GRANT ALL ON FUNCTION vibetype.account_search(query text) TO vibetype_anonymous;
 
 
 --
@@ -8799,6 +8824,7 @@ GRANT ALL ON FUNCTION vibetype.account_search(query text) TO vibetype_account;
 
 REVOKE ALL ON FUNCTION vibetype.account_search_match(query text) FROM PUBLIC;
 GRANT ALL ON FUNCTION vibetype.account_search_match(query text) TO vibetype_account;
+GRANT ALL ON FUNCTION vibetype.account_search_match(query text) TO vibetype_anonymous;
 
 
 --
@@ -9166,6 +9192,13 @@ GRANT INSERT(invitation_text),UPDATE(invitation_text) ON TABLE vibetype.event TO
 
 
 --
+-- Name: COLUMN event.time_zone; Type: ACL; Schema: vibetype; Owner: ci
+--
+
+GRANT INSERT(time_zone),UPDATE(time_zone) ON TABLE vibetype.event TO vibetype_account;
+
+
+--
 -- Name: FUNCTION event_by_attendance_id(attendance_id uuid); Type: ACL; Schema: vibetype; Owner: ci
 --
 
@@ -9215,6 +9248,7 @@ GRANT ALL ON FUNCTION vibetype.event_invitation_link_redeem(invitation_link_id u
 
 REVOKE ALL ON FUNCTION vibetype.event_nearby(latitude double precision, longitude double precision, radius double precision, include_ended boolean) FROM PUBLIC;
 GRANT ALL ON FUNCTION vibetype.event_nearby(latitude double precision, longitude double precision, radius double precision, include_ended boolean) TO vibetype_account;
+GRANT ALL ON FUNCTION vibetype.event_nearby(latitude double precision, longitude double precision, radius double precision, include_ended boolean) TO vibetype_anonymous;
 
 
 --
@@ -9223,6 +9257,7 @@ GRANT ALL ON FUNCTION vibetype.event_nearby(latitude double precision, longitude
 
 REVOKE ALL ON FUNCTION vibetype.event_nearby_match(latitude double precision, longitude double precision, radius double precision) FROM PUBLIC;
 GRANT ALL ON FUNCTION vibetype.event_nearby_match(latitude double precision, longitude double precision, radius double precision) TO vibetype_account;
+GRANT ALL ON FUNCTION vibetype.event_nearby_match(latitude double precision, longitude double precision, radius double precision) TO vibetype_anonymous;
 
 
 --
@@ -9231,6 +9266,7 @@ GRANT ALL ON FUNCTION vibetype.event_nearby_match(latitude double precision, lon
 
 REVOKE ALL ON FUNCTION vibetype.event_search(query text, include_ended boolean) FROM PUBLIC;
 GRANT ALL ON FUNCTION vibetype.event_search(query text, include_ended boolean) TO vibetype_account;
+GRANT ALL ON FUNCTION vibetype.event_search(query text, include_ended boolean) TO vibetype_anonymous;
 
 
 --
@@ -9239,6 +9275,7 @@ GRANT ALL ON FUNCTION vibetype.event_search(query text, include_ended boolean) T
 
 REVOKE ALL ON FUNCTION vibetype.event_search_match(query text) FROM PUBLIC;
 GRANT ALL ON FUNCTION vibetype.event_search_match(query text) TO vibetype_account;
+GRANT ALL ON FUNCTION vibetype.event_search_match(query text) TO vibetype_anonymous;
 
 
 --
