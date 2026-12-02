@@ -1,3 +1,9 @@
+## [14.4.0](https://github.com/maevsi/sqitch/compare/14.3.0...14.4.0) (2026-12-02)
+
+### Features
+
+* **event:** add time zone ([#457](https://github.com/maevsi/sqitch/issues/457)) ([e1fc031](https://github.com/maevsi/sqitch/commit/e1fc031d178d0a39ec7650d2e03fee1f24c1060a))
+
 ## [14.3.0](https://github.com/maevsi/sqitch/compare/14.2.0...14.3.0) (2026-12-02)
 
 ### Features
