@@ -1,3 +1,9 @@
+## [14.5.0](https://github.com/maevsi/sqitch/compare/14.4.0...14.5.0) (2026-12-02)
+
+### Features
+
+* **event:** let anonymous invokers find nearby events ([#461](https://github.com/maevsi/sqitch/issues/461)) ([b51bce5](https://github.com/maevsi/sqitch/commit/b51bce5ab97981109cbd59257eaf14b48f17d425))
+
 ## [14.4.0](https://github.com/maevsi/sqitch/compare/14.3.0...14.4.0) (2026-12-02)
 
 ### Features
