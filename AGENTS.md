@@ -33,6 +33,7 @@ This is a PostgreSQL migration project using [Sqitch](https://sqitch.org/) for s
 - Hide a function from GraphQL with `@behavior -*`; the v4 `@omit` tag has no effect
 - Never let the PostGraphile connection role inherit a service role, as requests without a token run as the connection role
 - Hash passwords with `gen_salt('bf', 10)`, which `jwt_create` also expects when it decides whether to replace a hash on sign-in, and end the account's other sessions in `vibetype_private.jwt` whenever its password changes
+- `jwt_create` throttles sign-ins through `vibetype_private.sign_in_failure`, keyed by account id or, for unknown identifiers, a hash; a throttled attempt raises `VTSIT` before any password check, so known and unknown identifiers behave alike
 - Use the `vibetype_private` schema for internal logic and especially protected content that should never be exposed directly
 
 ## Performance

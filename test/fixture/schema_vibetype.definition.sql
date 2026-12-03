@@ -2345,8 +2345,34 @@ CREATE FUNCTION vibetype.jwt_create(username text, password text) RETURNS vibety
     AS $_$
 #variable_conflict use_column
 DECLARE
+  _account_id UUID;
+  _key TEXT;
   _result RECORD;
 BEGIN
+  _account_id := CASE
+    WHEN position('@' IN jwt_create.username) = 0 THEN
+      (SELECT id FROM vibetype.account WHERE lower(username) = lower(jwt_create.username))
+    ELSE
+      (SELECT id FROM vibetype_private.account WHERE lower(email_address) = lower(jwt_create.username))
+  END;
+
+  -- Unknown identifiers are keyed by a hash, so no plaintext of them is stored.
+  _key := COALESCE(_account_id::TEXT, encode(sha256(convert_to(lower(jwt_create.username), 'UTF8')), 'hex'));
+
+  DELETE FROM vibetype_private.sign_in_failure
+  WHERE last_failure_at < CURRENT_TIMESTAMP - INTERVAL '1 day';
+
+  -- Known and unknown identifiers are throttled alike, so this reveals nothing about account existence.
+  IF EXISTS (
+    SELECT 1
+    FROM vibetype_private.sign_in_failure
+    WHERE key = _key
+      AND count >= 5
+      AND CURRENT_TIMESTAMP < last_failure_at + least(INTERVAL '1 minute' * 2 ^ least(count - 5, 10), INTERVAL '15 minutes')
+  ) THEN
+    RAISE 'Too many failed sign-in attempts, try again later!' USING ERRCODE = 'VTSIT';
+  END IF;
+
   WITH
   _current_time AS (
     SELECT date_trunc('second', CURRENT_TIMESTAMP) AS now
@@ -2355,13 +2381,7 @@ BEGIN
     SELECT COALESCE(current_setting('vibetype.jwt_expiry_duration', true), '1 day')::INTERVAL AS duration
   ),
   _account_lookup AS (
-    SELECT
-      CASE
-        WHEN position('@' IN jwt_create.username) = 0 THEN
-          (SELECT id FROM vibetype.account WHERE lower(username) = lower(jwt_create.username))
-        ELSE
-          (SELECT id FROM vibetype_private.account WHERE lower(email_address) = lower(jwt_create.username))
-      END AS id
+    SELECT _account_id AS id
   ),
   _account_validation AS MATERIALIZED (
     SELECT
@@ -2439,6 +2459,15 @@ BEGIN
     RAISE 'The email address has not been verified yet!' USING ERRCODE = 'VTAEV';
   END IF;
 
+  IF _result.token IS NULL THEN
+    INSERT INTO vibetype_private.sign_in_failure (key)
+    VALUES (_key)
+    ON CONFLICT (key) DO UPDATE
+    SET count = sign_in_failure.count + 1, last_failure_at = CURRENT_TIMESTAMP;
+  ELSE
+    DELETE FROM vibetype_private.sign_in_failure WHERE key = _key;
+  END IF;
+
   RETURN _result.token;
 END;
 $_$;
@@ -2454,7 +2483,8 @@ COMMENT ON FUNCTION vibetype.jwt_create(username text, password text) IS '@turns
 Creates a JWT token that will securely identify an account and give it certain permissions.
 
 Error codes:
-- **VTAEV** when the password is correct but the email address has not been verified yet.';
+- **VTAEV** when the password is correct but the email address has not been verified yet.
+- **VTSIT** when too many sign-in attempts failed recently and the next one has to wait.';
 
 
 --
@@ -6195,6 +6225,47 @@ COMMENT ON COLUMN vibetype_private.notification.created_at IS 'The timestamp of 
 
 
 --
+-- Name: sign_in_failure; Type: TABLE; Schema: vibetype_private; Owner: ci
+--
+
+CREATE TABLE vibetype_private.sign_in_failure (
+    key text NOT NULL,
+    count integer DEFAULT 1 NOT NULL,
+    last_failure_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+ALTER TABLE vibetype_private.sign_in_failure OWNER TO ci;
+
+--
+-- Name: TABLE sign_in_failure; Type: COMMENT; Schema: vibetype_private; Owner: ci
+--
+
+COMMENT ON TABLE vibetype_private.sign_in_failure IS 'Failed sign-in attempts per account, or per unknown identifier, that throttle further attempts.';
+
+
+--
+-- Name: COLUMN sign_in_failure.key; Type: COMMENT; Schema: vibetype_private; Owner: ci
+--
+
+COMMENT ON COLUMN vibetype_private.sign_in_failure.key IS 'The account''s id, or for an unknown identifier the hex-encoded SHA-256 hash of its lowercased form.';
+
+
+--
+-- Name: COLUMN sign_in_failure.count; Type: COMMENT; Schema: vibetype_private; Owner: ci
+--
+
+COMMENT ON COLUMN vibetype_private.sign_in_failure.count IS 'The number of failed sign-in attempts since the counter was last reset.';
+
+
+--
+-- Name: COLUMN sign_in_failure.last_failure_at; Type: COMMENT; Schema: vibetype_private; Owner: ci
+--
+
+COMMENT ON COLUMN vibetype_private.sign_in_failure.last_failure_at IS 'The timestamp of the latest failed sign-in attempt.';
+
+
+--
 -- Name: audit_log id; Type: DEFAULT; Schema: vibetype_private; Owner: ci
 --
 
@@ -6780,6 +6851,14 @@ ALTER TABLE ONLY vibetype_private.notification
 
 
 --
+-- Name: sign_in_failure sign_in_failure_pkey; Type: CONSTRAINT; Schema: vibetype_private; Owner: ci
+--
+
+ALTER TABLE ONLY vibetype_private.sign_in_failure
+    ADD CONSTRAINT sign_in_failure_pkey PRIMARY KEY (key);
+
+
+--
 -- Name: idx_account_block_blocked_account_id; Type: INDEX; Schema: vibetype; Owner: ci
 --
 
@@ -7323,6 +7402,20 @@ CREATE INDEX idx_jwt_updated_by ON vibetype_private.jwt USING btree (updated_by)
 --
 
 COMMENT ON INDEX vibetype_private.idx_jwt_updated_by IS 'B-Tree index to optimize lookups by updater (account ID of last updater).';
+
+
+--
+-- Name: idx_sign_in_failure_last_failure_at; Type: INDEX; Schema: vibetype_private; Owner: ci
+--
+
+CREATE INDEX idx_sign_in_failure_last_failure_at ON vibetype_private.sign_in_failure USING btree (last_failure_at);
+
+
+--
+-- Name: INDEX idx_sign_in_failure_last_failure_at; Type: COMMENT; Schema: vibetype_private; Owner: ci
+--
+
+COMMENT ON INDEX vibetype_private.idx_sign_in_failure_last_failure_at IS 'Speeds up deleting expired failures.';
 
 
 --
@@ -8712,6 +8805,12 @@ CREATE POLICY email_service_vibetype_all ON vibetype_private.email TO vibetype U
 
 
 --
+-- Name: sign_in_failure; Type: ROW SECURITY; Schema: vibetype_private; Owner: ci
+--
+
+ALTER TABLE vibetype_private.sign_in_failure ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: SCHEMA vibetype; Type: ACL; Schema: -; Owner: ci
 --
 
@@ -10056,6 +10155,13 @@ GRANT SELECT(is_acknowledged) ON TABLE vibetype_private.notification TO grafana;
 --
 
 GRANT SELECT(created_at) ON TABLE vibetype_private.notification TO grafana;
+
+
+--
+-- Name: TABLE sign_in_failure; Type: ACL; Schema: vibetype_private; Owner: ci
+--
+
+GRANT SELECT ON TABLE vibetype_private.sign_in_failure TO grafana;
 
 
 --

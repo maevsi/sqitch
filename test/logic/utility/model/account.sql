@@ -93,6 +93,53 @@ $$;
 GRANT EXECUTE ON FUNCTION vibetype_test.account_select_by_email_address(TEXT) TO vibetype_account;
 
 
+CREATE OR REPLACE FUNCTION vibetype_test.sign_in_failure_age(_age INTERVAL)
+RETURNS VOID
+    LANGUAGE sql STRICT SECURITY DEFINER
+    SET search_path = pg_catalog, public, pg_temp
+    AS $$
+  UPDATE vibetype_private.sign_in_failure
+  SET last_failure_at = last_failure_at - _age;
+$$;
+
+GRANT EXECUTE ON FUNCTION vibetype_test.sign_in_failure_age(INTERVAL) TO vibetype_account;
+
+
+CREATE OR REPLACE FUNCTION vibetype_test.sign_in_failure_count(_key TEXT DEFAULT NULL)
+RETURNS BIGINT
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path = pg_catalog, public, pg_temp
+    AS $$
+  SELECT coalesce(sum(count), 0)::BIGINT
+  FROM vibetype_private.sign_in_failure
+  WHERE _key IS NULL OR key = _key;
+$$;
+
+GRANT EXECUTE ON FUNCTION vibetype_test.sign_in_failure_count(TEXT) TO vibetype_account;
+
+
+CREATE OR REPLACE FUNCTION vibetype_test.sign_in_failure_insert(_key TEXT, _count INTEGER, _last_failure_at TIMESTAMPTZ)
+RETURNS VOID
+    LANGUAGE sql STRICT SECURITY DEFINER
+    SET search_path = pg_catalog, public, pg_temp
+    AS $$
+  INSERT INTO vibetype_private.sign_in_failure (key, count, last_failure_at) VALUES (_key, _count, _last_failure_at);
+$$;
+
+GRANT EXECUTE ON FUNCTION vibetype_test.sign_in_failure_insert(TEXT, INTEGER, TIMESTAMPTZ) TO vibetype_account;
+
+
+CREATE OR REPLACE FUNCTION vibetype_test.sign_in_failure_keys()
+RETURNS TEXT[]
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path = pg_catalog, public, pg_temp
+    AS $$
+  SELECT coalesce(array_agg(key), ARRAY[]::TEXT[]) FROM vibetype_private.sign_in_failure;
+$$;
+
+GRANT EXECUTE ON FUNCTION vibetype_test.sign_in_failure_keys() TO vibetype_account;
+
+
 CREATE OR REPLACE FUNCTION vibetype_test.account_test(
   _test_case TEXT,
   _invoker_account_id UUID,

@@ -201,4 +201,199 @@ BEGIN
 END $$;
 ROLLBACK TO SAVEPOINT email_not_verified_password_incorrect;
 
+SAVEPOINT throttle_blocks_correct_password;
+DO $$
+BEGIN
+  PERFORM vibetype_test.account_registration_verified ('username', 'email@example.com');
+
+  FOR i IN 1..5 LOOP
+    IF vibetype.jwt_create('username', 'password_incorrect') IS NOT NULL THEN
+      RAISE EXCEPTION 'Test failed: Authentication should not have returned a JWT';
+    END IF;
+  END LOOP;
+
+  BEGIN
+    PERFORM vibetype.jwt_create('username', 'password');
+    RAISE EXCEPTION 'Test failed: The sixth attempt should have been throttled';
+  EXCEPTION WHEN SQLSTATE 'VTSIT' THEN
+    NULL;
+  END;
+END $$;
+ROLLBACK TO SAVEPOINT throttle_blocks_correct_password;
+
+SAVEPOINT throttle_below_limit;
+DO $$
+BEGIN
+  PERFORM vibetype_test.account_registration_verified ('username', 'email@example.com');
+
+  FOR i IN 1..4 LOOP
+    PERFORM vibetype.jwt_create('username', 'password_incorrect');
+  END LOOP;
+
+  IF vibetype.jwt_create('username', 'password') IS NULL THEN
+    RAISE EXCEPTION 'Test failed: Four failures should not throttle';
+  END IF;
+END $$;
+ROLLBACK TO SAVEPOINT throttle_below_limit;
+
+SAVEPOINT throttle_shared_by_username_and_email;
+DO $$
+BEGIN
+  PERFORM vibetype_test.account_registration_verified ('username', 'email@example.com');
+
+  PERFORM vibetype.jwt_create('username', 'password_incorrect');
+  PERFORM vibetype.jwt_create('email@example.com', 'password_incorrect');
+  PERFORM vibetype.jwt_create('USERNAME', 'password_incorrect');
+  PERFORM vibetype.jwt_create('EMAIL@example.com', 'password_incorrect');
+  PERFORM vibetype.jwt_create('username', 'password_incorrect');
+
+  IF vibetype_test.sign_in_failure_count() <> 5 OR array_length(vibetype_test.sign_in_failure_keys(), 1) <> 1 THEN
+    RAISE EXCEPTION 'Test failed: Username and email address should share one counter';
+  END IF;
+
+  BEGIN
+    PERFORM vibetype.jwt_create('email@example.com', 'password');
+    RAISE EXCEPTION 'Test failed: The email address should have been throttled';
+  EXCEPTION WHEN SQLSTATE 'VTSIT' THEN
+    NULL;
+  END;
+END $$;
+ROLLBACK TO SAVEPOINT throttle_shared_by_username_and_email;
+
+SAVEPOINT throttle_unknown_identifier;
+DO $$
+DECLARE
+  _key TEXT := encode(sha256(convert_to('unknown@example.com', 'UTF8')), 'hex');
+BEGIN
+  FOR i IN 1..5 LOOP
+    IF vibetype.jwt_create('Unknown@Example.com', 'password_incorrect') IS NOT NULL THEN
+      RAISE EXCEPTION 'Test failed: Authentication should not have returned a JWT';
+    END IF;
+  END LOOP;
+
+  IF vibetype_test.sign_in_failure_keys() <> ARRAY[_key] THEN
+    RAISE EXCEPTION 'Test failed: The stored key should be the hash of the lowercased identifier';
+  END IF;
+
+  BEGIN
+    PERFORM vibetype.jwt_create('unknown@example.com', 'password_incorrect');
+    RAISE EXCEPTION 'Test failed: An unknown identifier should be throttled';
+  EXCEPTION WHEN SQLSTATE 'VTSIT' THEN
+    NULL;
+  END;
+END $$;
+ROLLBACK TO SAVEPOINT throttle_unknown_identifier;
+
+SAVEPOINT throttle_success_clears_counter;
+DO $$
+BEGIN
+  PERFORM vibetype_test.account_registration_verified ('username', 'email@example.com');
+
+  FOR i IN 1..4 LOOP
+    PERFORM vibetype.jwt_create('username', 'password_incorrect');
+  END LOOP;
+
+  IF vibetype.jwt_create('username', 'password') IS NULL THEN
+    RAISE EXCEPTION 'Test failed: Authentication should have returned a JWT';
+  END IF;
+
+  IF vibetype_test.sign_in_failure_count() <> 0 THEN
+    RAISE EXCEPTION 'Test failed: A successful sign-in should clear the counter';
+  END IF;
+END $$;
+ROLLBACK TO SAVEPOINT throttle_success_clears_counter;
+
+SAVEPOINT throttle_wait_expires;
+DO $$
+BEGIN
+  PERFORM vibetype_test.account_registration_verified ('username', 'email@example.com');
+
+  FOR i IN 1..5 LOOP
+    PERFORM vibetype.jwt_create('username', 'password_incorrect');
+  END LOOP;
+
+  PERFORM vibetype_test.sign_in_failure_age(INTERVAL '30 seconds');
+
+  BEGIN
+    PERFORM vibetype.jwt_create('username', 'password');
+    RAISE EXCEPTION 'Test failed: The wait of one minute should not have passed yet';
+  EXCEPTION WHEN SQLSTATE 'VTSIT' THEN
+    NULL;
+  END;
+
+  PERFORM vibetype_test.sign_in_failure_age(INTERVAL '31 seconds');
+
+  IF vibetype.jwt_create('username', 'password') IS NULL THEN
+    RAISE EXCEPTION 'Test failed: Authentication should work again after the wait';
+  END IF;
+END $$;
+ROLLBACK TO SAVEPOINT throttle_wait_expires;
+
+SAVEPOINT throttle_wait_grows;
+DO $$
+BEGIN
+  PERFORM vibetype_test.account_registration_verified ('username', 'email@example.com');
+
+  FOR i IN 1..5 LOOP
+    PERFORM vibetype.jwt_create('username', 'password_incorrect');
+  END LOOP;
+
+  -- the sixth failure doubles the wait to two minutes
+  PERFORM vibetype_test.sign_in_failure_age(INTERVAL '61 seconds');
+  PERFORM vibetype.jwt_create('username', 'password_incorrect');
+  PERFORM vibetype_test.sign_in_failure_age(INTERVAL '61 seconds');
+
+  BEGIN
+    PERFORM vibetype.jwt_create('username', 'password');
+    RAISE EXCEPTION 'Test failed: The wait should have doubled';
+  EXCEPTION WHEN SQLSTATE 'VTSIT' THEN
+    NULL;
+  END;
+
+  PERFORM vibetype_test.sign_in_failure_age(INTERVAL '60 seconds');
+
+  IF vibetype.jwt_create('username', 'password') IS NULL THEN
+    RAISE EXCEPTION 'Test failed: Authentication should work after the doubled wait';
+  END IF;
+END $$;
+ROLLBACK TO SAVEPOINT throttle_wait_grows;
+
+SAVEPOINT throttle_wait_capped;
+DO $$
+DECLARE
+  _key TEXT := encode(sha256(convert_to('unknown@example.com', 'UTF8')), 'hex');
+BEGIN
+  PERFORM vibetype_test.sign_in_failure_insert(_key, 1000, CURRENT_TIMESTAMP - INTERVAL '14 minutes');
+
+  BEGIN
+    PERFORM vibetype.jwt_create('unknown@example.com', 'password_incorrect');
+    RAISE EXCEPTION 'Test failed: A high count should still wait';
+  EXCEPTION WHEN SQLSTATE 'VTSIT' THEN
+    NULL;
+  END;
+
+  PERFORM vibetype_test.sign_in_failure_age(INTERVAL '2 minutes');
+
+  PERFORM vibetype.jwt_create('unknown@example.com', 'password_incorrect');
+END $$;
+ROLLBACK TO SAVEPOINT throttle_wait_capped;
+
+SAVEPOINT throttle_old_rows_deleted;
+DO $$
+BEGIN
+  PERFORM vibetype_test.sign_in_failure_insert('old', 1, CURRENT_TIMESTAMP - INTERVAL '25 hours');
+  PERFORM vibetype_test.sign_in_failure_insert('recent', 1, CURRENT_TIMESTAMP - INTERVAL '23 hours');
+
+  PERFORM vibetype.jwt_create('unknown@example.com', 'password_incorrect');
+
+  IF 'old' = ANY (vibetype_test.sign_in_failure_keys()) THEN
+    RAISE EXCEPTION 'Test failed: Rows older than a day should have been deleted';
+  END IF;
+
+  IF NOT 'recent' = ANY (vibetype_test.sign_in_failure_keys()) THEN
+    RAISE EXCEPTION 'Test failed: Rows younger than a day should have been kept';
+  END IF;
+END $$;
+ROLLBACK TO SAVEPOINT throttle_old_rows_deleted;
+
 ROLLBACK;
