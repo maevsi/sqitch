@@ -163,32 +163,6 @@ BEGIN
 END $$;
 ROLLBACK TO SAVEPOINT email_case_insensitive;
 
-SAVEPOINT email_case_duplicates_exact_match_preferred;
-DO $$
-DECLARE
-  _jwt vibetype.jwt;
-BEGIN
-  PERFORM vibetype_test.account_registration_verified ('username-lower', 'email@example.com');
-  PERFORM vibetype_test.account_registration_verified ('username-upper', 'EMAIL2@example.com');
-  PERFORM vibetype_test.account_email_address_set('username-upper', 'EMAIL@example.com');
-
-  _jwt := vibetype.jwt_create('EMAIL@example.com', 'password');
-  IF _jwt.username IS DISTINCT FROM 'username-upper' THEN
-    RAISE EXCEPTION 'Test failed: The exact-case email address match should have been preferred';
-  END IF;
-
-  _jwt := vibetype.jwt_create('email@example.com', 'password');
-  IF _jwt.username IS DISTINCT FROM 'username-lower' THEN
-    RAISE EXCEPTION 'Test failed: The exact-case email address match should have been preferred';
-  END IF;
-
-  _jwt := vibetype.jwt_create('Email@example.com', 'password');
-  IF _jwt.username IS DISTINCT FROM 'username-lower' THEN
-    RAISE EXCEPTION 'Test failed: The oldest account should have been picked without an exact-case match';
-  END IF;
-END $$;
-ROLLBACK TO SAVEPOINT email_case_duplicates_exact_match_preferred;
-
 SAVEPOINT email_not_verified;
 DO $$
 DECLARE

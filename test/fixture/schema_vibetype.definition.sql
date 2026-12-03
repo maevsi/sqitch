@@ -450,13 +450,7 @@ CREATE FUNCTION vibetype.account_password_reset_request(email_address text, lang
   WITH updated AS (
     UPDATE vibetype_private.account
     SET password_reset_verification = gen_random_uuid()
-    WHERE id = (
-      SELECT id
-      FROM vibetype_private.account
-      WHERE lower(email_address) = lower(account_password_reset_request.email_address)
-      ORDER BY (email_address = account_password_reset_request.email_address) DESC, created_at, id
-      LIMIT 1
-    )
+    WHERE lower(email_address) = lower(account_password_reset_request.email_address)
     RETURNING id, email_address, password_reset_verification, password_reset_verification_valid_until
   )
   INSERT INTO vibetype_private.notification (channel, payload)
@@ -2366,13 +2360,7 @@ BEGIN
         WHEN position('@' IN jwt_create.username) = 0 THEN
           (SELECT id FROM vibetype.account WHERE lower(username) = lower(jwt_create.username))
         ELSE
-          (
-            SELECT id
-            FROM vibetype_private.account
-            WHERE lower(email_address) = lower(jwt_create.username)
-            ORDER BY (email_address = jwt_create.username) DESC, created_at, id
-            LIMIT 1
-          )
+          (SELECT id FROM vibetype_private.account WHERE lower(email_address) = lower(jwt_create.username))
       END AS id
   ),
   _account_validation AS MATERIALIZED (
@@ -7229,14 +7217,14 @@ CREATE INDEX idx_upload_created_by ON vibetype.upload USING btree (created_by);
 -- Name: idx_account_email_address_lower; Type: INDEX; Schema: vibetype_private; Owner: ci
 --
 
-CREATE INDEX idx_account_email_address_lower ON vibetype_private.account USING btree (lower(email_address));
+CREATE UNIQUE INDEX idx_account_email_address_lower ON vibetype_private.account USING btree (lower(email_address));
 
 
 --
 -- Name: INDEX idx_account_email_address_lower; Type: COMMENT; Schema: vibetype_private; Owner: ci
 --
 
-COMMENT ON INDEX vibetype_private.idx_account_email_address_lower IS 'Index serving the case-insensitive lookup by email address.';
+COMMENT ON INDEX vibetype_private.idx_account_email_address_lower IS 'Ensures that email addresses are unique regardless of case and serves their case-insensitive lookup.';
 
 
 --

@@ -70,23 +70,19 @@ BEGIN
 END $$;
 ROLLBACK TO SAVEPOINT email_case_insensitive;
 
-SAVEPOINT email_case_duplicates_single_update;
+SAVEPOINT email_case_duplicates_rejected;
 DO $$
 BEGIN
   PERFORM vibetype_test.account_registration_verified('username-lower', 'email@example.com');
-  PERFORM vibetype_test.account_registration_verified('username-upper', 'EMAIL2@example.com');
-  PERFORM vibetype_test.account_email_address_set('username-upper', 'EMAIL@example.com');
+  PERFORM vibetype_test.account_registration_verified('username-upper', 'email2@example.com');
 
-  PERFORM vibetype.account_password_reset_request('EMAIL@example.com', 'en');
-
-  IF vibetype_test.account_password_reset_verification_get('EMAIL@example.com') IS NULL THEN
-    RAISE EXCEPTION 'Test failed: the exact-case match should have been preferred';
-  END IF;
-
-  IF vibetype_test.account_password_reset_verification_get('email@example.com') IS NOT NULL THEN
-    RAISE EXCEPTION 'Test failed: only one account should have been updated';
-  END IF;
+  BEGIN
+    PERFORM vibetype_test.account_email_address_set('username-upper', 'EMAIL@example.com');
+    RAISE EXCEPTION 'Test failed: an email address differing only in case was accepted';
+  EXCEPTION WHEN unique_violation THEN
+    NULL;
+  END;
 END $$;
-ROLLBACK TO SAVEPOINT email_case_duplicates_single_update;
+ROLLBACK TO SAVEPOINT email_case_duplicates_rejected;
 
 ROLLBACK;
