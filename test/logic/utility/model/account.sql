@@ -33,6 +33,32 @@ $$;
 GRANT EXECUTE ON FUNCTION vibetype_test.account_password_reset_verification_get(TEXT) TO vibetype_account;
 
 
+CREATE OR REPLACE FUNCTION vibetype_test.account_email_address_set(_username TEXT, _email_address TEXT)
+RETURNS VOID
+    LANGUAGE sql STRICT SECURITY DEFINER
+    SET search_path = pg_catalog, public, pg_temp
+    AS $$
+  UPDATE vibetype_private.account
+  SET email_address = _email_address
+  WHERE id = (SELECT id FROM vibetype.account WHERE username = _username);
+$$;
+
+GRANT EXECUTE ON FUNCTION vibetype_test.account_email_address_set(TEXT, TEXT) TO vibetype_account;
+
+
+CREATE OR REPLACE FUNCTION vibetype_test.account_count_by_email_address_lower(_email_address TEXT)
+RETURNS BIGINT
+    LANGUAGE sql STABLE STRICT SECURITY DEFINER
+    SET search_path = pg_catalog, public, pg_temp
+    AS $$
+  SELECT count(*)
+  FROM vibetype_private.account
+  WHERE lower(email_address) = lower(_email_address);
+$$;
+
+GRANT EXECUTE ON FUNCTION vibetype_test.account_count_by_email_address_lower(TEXT) TO vibetype_account;
+
+
 CREATE OR REPLACE FUNCTION vibetype_test.notification_payload_latest(_channel TEXT)
 RETURNS JSONB
     LANGUAGE sql STABLE STRICT SECURITY DEFINER

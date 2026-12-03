@@ -58,9 +58,12 @@ BEGIN
 
   PERFORM vibetype.account_registration('1970-01-01', 'email@example.com', 'en', vibetype_test.legal_term_select_by_singleton(), 'password', 'username');
 
-  IF vibetype.jwt_create('username', 'password') IS NOT NULL THEN
+  BEGIN
+    PERFORM vibetype.jwt_create('username', 'password');
     RAISE EXCEPTION 'Test failed: an account with an unverified email address signed in';
-  END IF;
+  EXCEPTION WHEN SQLSTATE 'VTAEV' THEN
+    NULL;
+  END;
 
   IF EXISTS (SELECT 1 FROM vibetype_private.jwt) THEN
     RAISE EXCEPTION 'Test failed: a failed sign-in stored a session';

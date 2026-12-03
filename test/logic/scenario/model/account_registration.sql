@@ -119,6 +119,25 @@ BEGIN
 END $$;
 ROLLBACK TO SAVEPOINT email_uniqueness;
 
+SAVEPOINT email_uniqueness_case_insensitive;
+DO $$
+DECLARE
+  _legal_term_id UUID;
+BEGIN
+  _legal_term_id := vibetype_test.legal_term_select_by_singleton();
+  PERFORM vibetype.account_registration('1970-01-01', 'duplicate@example.com', 'en', _legal_term_id, 'password', 'username-diff');
+  PERFORM vibetype.account_registration('1970-01-01', 'Duplicate@Example.COM', 'en', _legal_term_id, 'password', 'username-erent');
+
+  IF vibetype_test.account_count_by_email_address_lower('duplicate@example.com') <> 1 THEN
+    RAISE EXCEPTION 'Test failed: an email address differing only in case should not have created a second account';
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM vibetype.account WHERE username = 'username-erent') THEN
+    RAISE EXCEPTION 'Test failed: the duplicate registration should have returned silently';
+  END IF;
+END $$;
+ROLLBACK TO SAVEPOINT email_uniqueness_case_insensitive;
+
 SAVEPOINT username_null;
 DO $$
 DECLARE
