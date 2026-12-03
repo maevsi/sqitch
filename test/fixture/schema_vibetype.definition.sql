@@ -2343,7 +2343,6 @@ CREATE FUNCTION vibetype.jwt_create(username text, password text) RETURNS vibety
     LANGUAGE plpgsql STRICT SECURITY DEFINER
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $_$
-#variable_conflict use_column
 DECLARE
   _result RECORD;
 BEGIN
@@ -2358,7 +2357,7 @@ BEGIN
     SELECT
       CASE
         WHEN position('@' IN jwt_create.username) = 0 THEN
-          (SELECT id FROM vibetype.account WHERE lower(username) = lower(jwt_create.username))
+          (SELECT account.id FROM vibetype.account WHERE lower(account.username) = lower(jwt_create.username))
         ELSE
           (SELECT id FROM vibetype_private.account WHERE lower(email_address) = lower(jwt_create.username))
       END AS id
@@ -2378,8 +2377,8 @@ BEGIN
     LEFT JOIN vibetype_private.account private_account ON private_account.id = account_lookup.id
   ),
   _authenticated_account AS (
-    SELECT id, username
-    FROM _account_validation
+    SELECT account_validation.id, account_validation.username
+    FROM _account_validation account_validation
     WHERE id IS NOT NULL
       AND password_valid = true
       AND email_not_verified = false
