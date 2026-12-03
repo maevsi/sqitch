@@ -125,4 +125,80 @@ BEGIN
 END $$;
 ROLLBACK TO SAVEPOINT email_password_incorrect;
 
+SAVEPOINT username_case_insensitive;
+DO $$
+DECLARE
+  _jwt vibetype.jwt;
+BEGIN
+  PERFORM vibetype_test.account_registration_verified ('username', 'email@example.com');
+
+  _jwt := vibetype.jwt_create('UserName', 'password');
+
+  IF _jwt IS NULL THEN
+    RAISE EXCEPTION 'Test failed: Authentication with a differently cased username should have returned a JWT';
+  END IF;
+
+  IF _jwt.username <> 'username' THEN
+    RAISE EXCEPTION 'Test failed: JWT contains an incorrect username';
+  END IF;
+END $$;
+ROLLBACK TO SAVEPOINT username_case_insensitive;
+
+SAVEPOINT email_case_insensitive;
+DO $$
+DECLARE
+  _jwt vibetype.jwt;
+BEGIN
+  PERFORM vibetype_test.account_registration_verified ('username', 'email@example.com');
+
+  _jwt := vibetype.jwt_create('EMail@Example.COM', 'password');
+
+  IF _jwt IS NULL THEN
+    RAISE EXCEPTION 'Test failed: Authentication with a differently cased email address should have returned a JWT';
+  END IF;
+
+  IF _jwt.username <> 'username' THEN
+    RAISE EXCEPTION 'Test failed: JWT contains an incorrect username';
+  END IF;
+END $$;
+ROLLBACK TO SAVEPOINT email_case_insensitive;
+
+SAVEPOINT email_not_verified;
+DO $$
+DECLARE
+  _legal_term_id UUID;
+BEGIN
+  _legal_term_id := vibetype_test.legal_term_select_by_singleton();
+  PERFORM vibetype.account_registration('1970-01-01', 'email@example.com', 'en', _legal_term_id, 'password', 'username');
+
+  BEGIN
+    PERFORM vibetype.jwt_create('username', 'password');
+    RAISE EXCEPTION 'Test failed: Authentication of an unverified account should have raised';
+  EXCEPTION WHEN SQLSTATE 'VTAEV' THEN
+    NULL;
+  END;
+
+  BEGIN
+    PERFORM vibetype.jwt_create('EMAIL@example.com', 'password');
+    RAISE EXCEPTION 'Test failed: Authentication of an unverified account by email address should have raised';
+  EXCEPTION WHEN SQLSTATE 'VTAEV' THEN
+    NULL;
+  END;
+END $$;
+ROLLBACK TO SAVEPOINT email_not_verified;
+
+SAVEPOINT email_not_verified_password_incorrect;
+DO $$
+DECLARE
+  _legal_term_id UUID;
+BEGIN
+  _legal_term_id := vibetype_test.legal_term_select_by_singleton();
+  PERFORM vibetype.account_registration('1970-01-01', 'email@example.com', 'en', _legal_term_id, 'password', 'username');
+
+  IF vibetype.jwt_create('username', 'password_incorrect') IS NOT NULL THEN
+    RAISE EXCEPTION 'Test failed: Authentication should not have returned a JWT';
+  END IF;
+END $$;
+ROLLBACK TO SAVEPOINT email_not_verified_password_incorrect;
+
 ROLLBACK;

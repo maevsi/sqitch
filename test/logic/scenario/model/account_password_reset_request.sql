@@ -58,4 +58,31 @@ BEGIN
 END $$;
 ROLLBACK TO SAVEPOINT unknown_email_address;
 
+SAVEPOINT email_case_insensitive;
+DO $$
+BEGIN
+  PERFORM vibetype_test.account_registration_verified('username', 'email@example.com');
+  PERFORM vibetype.account_password_reset_request('EMail@Example.COM', 'en');
+
+  IF vibetype_test.account_password_reset_verification_get('email@example.com') IS NULL THEN
+    RAISE EXCEPTION 'Test failed: password reset verification not set for a differently cased email address';
+  END IF;
+END $$;
+ROLLBACK TO SAVEPOINT email_case_insensitive;
+
+SAVEPOINT email_case_duplicates_rejected;
+DO $$
+BEGIN
+  PERFORM vibetype_test.account_registration_verified('username-lower', 'email@example.com');
+  PERFORM vibetype_test.account_registration_verified('username-upper', 'email2@example.com');
+
+  BEGIN
+    PERFORM vibetype_test.account_email_address_set('username-upper', 'EMAIL@example.com');
+    RAISE EXCEPTION 'Test failed: an email address differing only in case was accepted';
+  EXCEPTION WHEN unique_violation THEN
+    NULL;
+  END;
+END $$;
+ROLLBACK TO SAVEPOINT email_case_duplicates_rejected;
+
 ROLLBACK;

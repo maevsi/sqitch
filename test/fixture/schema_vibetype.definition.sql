@@ -450,7 +450,7 @@ CREATE FUNCTION vibetype.account_password_reset_request(email_address text, lang
   WITH updated AS (
     UPDATE vibetype_private.account
     SET password_reset_verification = gen_random_uuid()
-    WHERE email_address = account_password_reset_request.email_address
+    WHERE lower(email_address) = lower(account_password_reset_request.email_address)
     RETURNING id, email_address, password_reset_verification, password_reset_verification_valid_until
   )
   INSERT INTO vibetype_private.notification (channel, payload)
@@ -506,7 +506,7 @@ BEGIN
     RAISE 'An account with this username already exists!' USING ERRCODE = 'VTAUV';
   END IF;
 
-  IF (EXISTS (SELECT 1 FROM vibetype_private.account WHERE account.email_address = account_registration.email_address)) THEN
+  IF (EXISTS (SELECT 1 FROM vibetype_private.account WHERE lower(account.email_address) = lower(account_registration.email_address))) THEN
     PERFORM public.crypt(account_registration.password, public.gen_salt('bf', 10)); -- the same work as for a new account
     RETURN; -- silent fail as we cannot return meta information about users' email addresses
   END IF;
@@ -2340,9 +2340,12 @@ COMMENT ON FUNCTION vibetype.invoker_account_id() IS 'Returns the session''s acc
 --
 
 CREATE FUNCTION vibetype.jwt_create(username text, password text) RETURNS vibetype.jwt
-    LANGUAGE sql STRICT SECURITY DEFINER
+    LANGUAGE plpgsql STRICT SECURITY DEFINER
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $_$
+DECLARE
+  _result RECORD;
+BEGIN
   WITH
   _current_time AS (
     SELECT date_trunc('second', CURRENT_TIMESTAMP) AS now
@@ -2354,9 +2357,9 @@ CREATE FUNCTION vibetype.jwt_create(username text, password text) RETURNS vibety
     SELECT
       CASE
         WHEN position('@' IN jwt_create.username) = 0 THEN
-          (SELECT id FROM vibetype.account WHERE username = jwt_create.username)
+          (SELECT account.id FROM vibetype.account WHERE lower(account.username) = lower(jwt_create.username))
         ELSE
-          (SELECT id FROM vibetype_private.account WHERE email_address = jwt_create.username)
+          (SELECT id FROM vibetype_private.account WHERE lower(email_address) = lower(jwt_create.username))
       END AS id
   ),
   _account_validation AS MATERIALIZED (
@@ -2374,8 +2377,8 @@ CREATE FUNCTION vibetype.jwt_create(username text, password text) RETURNS vibety
     LEFT JOIN vibetype_private.account private_account ON private_account.id = account_lookup.id
   ),
   _authenticated_account AS (
-    SELECT id, username
-    FROM _account_validation
+    SELECT account_validation.id, account_validation.username
+    FROM _account_validation account_validation
     WHERE id IS NOT NULL
       AND password_valid = true
       AND email_not_verified = false
@@ -2425,7 +2428,18 @@ CREATE FUNCTION vibetype.jwt_create(username text, password text) RETURNS vibety
     FROM _jwt_token
     RETURNING token
   )
-  SELECT token FROM _jwt_insert, _guest_claim_contact_link;
+  SELECT
+    (SELECT token FROM _jwt_insert, _guest_claim_contact_link) AS token,
+    -- Only reached with the correct password, so the unverified state is not revealed to anyone else.
+    COALESCE((SELECT password_valid AND email_not_verified FROM _account_validation WHERE id IS NOT NULL), false) AS unverified
+  INTO _result;
+
+  IF _result.unverified THEN
+    RAISE 'The email address has not been verified yet!' USING ERRCODE = 'VTAEV';
+  END IF;
+
+  RETURN _result.token;
+END;
 $_$;
 
 
@@ -2436,7 +2450,10 @@ ALTER FUNCTION vibetype.jwt_create(username text, password text) OWNER TO ci;
 --
 
 COMMENT ON FUNCTION vibetype.jwt_create(username text, password text) IS '@turnstileProtected
-Creates a JWT token that will securely identify an account and give it certain permissions.';
+Creates a JWT token that will securely identify an account and give it certain permissions.
+
+Error codes:
+- **VTAEV** when the password is correct but the email address has not been verified yet.';
 
 
 --
@@ -7193,6 +7210,20 @@ CREATE INDEX idx_report_target_upload_id ON vibetype.report USING btree (target_
 --
 
 CREATE INDEX idx_upload_created_by ON vibetype.upload USING btree (created_by);
+
+
+--
+-- Name: idx_account_email_address_lower; Type: INDEX; Schema: vibetype_private; Owner: ci
+--
+
+CREATE UNIQUE INDEX idx_account_email_address_lower ON vibetype_private.account USING btree (lower(email_address));
+
+
+--
+-- Name: INDEX idx_account_email_address_lower; Type: COMMENT; Schema: vibetype_private; Owner: ci
+--
+
+COMMENT ON INDEX vibetype_private.idx_account_email_address_lower IS 'Ensures that email addresses are unique regardless of case and serves their case-insensitive lookup.';
 
 
 --
