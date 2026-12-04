@@ -1,3 +1,9 @@
+## [16.0.0-beta.2](https://github.com/maevsi/sqitch/compare/16.0.0-beta.1...16.0.0-beta.2) (2026-12-04)
+
+### Features
+
+* **upload:** get the upload usage of the invoking account ([#469](https://github.com/maevsi/sqitch/issues/469)) ([126c1a3](https://github.com/maevsi/sqitch/commit/126c1a339f5ba9b11b91b2dc9c4b64b0eefafae0))
+
 ## [16.0.0-beta.1](https://github.com/maevsi/sqitch/compare/15.2.0...16.0.0-beta.1) (2026-12-04)
 
 ### ⚠ BREAKING CHANGES
