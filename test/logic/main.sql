@@ -49,6 +49,7 @@ GRANT USAGE ON SCHEMA vibetype_test TO vibetype_anonymous, vibetype_account;
 \i scenario/database/index.sql
 \i scenario/database/security_definer.sql
 \i scenario/database/upload_quota.sql
+\i scenario/database/upload_usage.sql
 
 \echo ==========================================================
 \echo connect as user postgraphile and run tests
