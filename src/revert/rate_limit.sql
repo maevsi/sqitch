@@ -1,58 +1,12 @@
 BEGIN;
 
-CREATE TABLE vibetype_private.sign_in_failure (
-  key             TEXT PRIMARY KEY,
-  count           INTEGER NOT NULL DEFAULT 1,
-  last_failure_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
-
-COMMENT ON TABLE vibetype_private.sign_in_failure IS 'Failed sign-in attempts per account, or per unknown identifier, that throttle further attempts.';
-COMMENT ON COLUMN vibetype_private.sign_in_failure.key IS 'The account''s id, or for an unknown identifier the hex-encoded SHA-256 hash of its lowercased form.';
-COMMENT ON COLUMN vibetype_private.sign_in_failure.count IS 'The number of failed sign-in attempts since the counter was last reset.';
-COMMENT ON COLUMN vibetype_private.sign_in_failure.last_failure_at IS 'The timestamp of the latest failed sign-in attempt.';
-
-CREATE INDEX idx_sign_in_failure_last_failure_at ON vibetype_private.sign_in_failure USING btree (last_failure_at);
-
-COMMENT ON INDEX vibetype_private.idx_sign_in_failure_last_failure_at IS 'Speeds up deleting expired failures.';
-
-ALTER TABLE vibetype_private.sign_in_failure ENABLE ROW LEVEL SECURITY;
-
-\set role_service_grafana_username `cat /run/secrets/postgres-role-service-grafana-username`
-GRANT SELECT ON TABLE vibetype_private.sign_in_failure TO :role_service_grafana_username;
-
 CREATE OR REPLACE FUNCTION vibetype.jwt_create(username text, password text) RETURNS vibetype.jwt
     LANGUAGE plpgsql STRICT SECURITY DEFINER
     SET search_path = pg_catalog, public, pg_temp
     AS $$
 DECLARE
-  _account_id UUID;
-  _key TEXT;
   _result RECORD;
 BEGIN
-  _account_id := CASE
-    WHEN position('@' IN jwt_create.username) = 0 THEN
-      (SELECT account.id FROM vibetype.account WHERE lower(account.username) = lower(jwt_create.username))
-    ELSE
-      (SELECT id FROM vibetype_private.account WHERE lower(email_address) = lower(jwt_create.username))
-  END;
-
-  -- Unknown identifiers are keyed by a hash, so no plaintext of them is stored.
-  _key := COALESCE(_account_id::TEXT, encode(sha256(convert_to(lower(jwt_create.username), 'UTF8')), 'hex'));
-
-  DELETE FROM vibetype_private.sign_in_failure
-  WHERE last_failure_at < CURRENT_TIMESTAMP - INTERVAL '1 day';
-
-  -- Known and unknown identifiers are throttled alike, so this reveals nothing about account existence.
-  IF EXISTS (
-    SELECT 1
-    FROM vibetype_private.sign_in_failure
-    WHERE key = _key
-      AND count >= 5
-      AND CURRENT_TIMESTAMP < last_failure_at + least(INTERVAL '1 minute' * 2 ^ least(count - 5, 10), INTERVAL '15 minutes')
-  ) THEN
-    RAISE 'Too many failed sign-in attempts, try again later!' USING ERRCODE = 'VTSIT';
-  END IF;
-
   WITH
   _current_time AS (
     SELECT date_trunc('second', CURRENT_TIMESTAMP) AS now
@@ -61,7 +15,13 @@ BEGIN
     SELECT COALESCE(current_setting('vibetype.jwt_expiry_duration', true), '1 day')::INTERVAL AS duration
   ),
   _account_lookup AS (
-    SELECT _account_id AS id
+    SELECT
+      CASE
+        WHEN position('@' IN jwt_create.username) = 0 THEN
+          (SELECT account.id FROM vibetype.account WHERE lower(account.username) = lower(jwt_create.username))
+        ELSE
+          (SELECT id FROM vibetype_private.account WHERE lower(email_address) = lower(jwt_create.username))
+      END AS id
   ),
   _account_validation AS MATERIALIZED (
     SELECT
@@ -139,19 +99,44 @@ BEGIN
     RAISE 'The email address has not been verified yet!' USING ERRCODE = 'VTAEV';
   END IF;
 
-  IF _result.token IS NULL THEN
-    INSERT INTO vibetype_private.sign_in_failure (key)
-    VALUES (_key)
-    ON CONFLICT (key) DO UPDATE
-    SET count = sign_in_failure.count + 1, last_failure_at = CURRENT_TIMESTAMP;
-  ELSE
-    DELETE FROM vibetype_private.sign_in_failure WHERE key = _key;
-  END IF;
-
   RETURN _result.token;
 END;
 $$;
 
-COMMENT ON FUNCTION vibetype.jwt_create(TEXT, TEXT) IS E'@turnstileProtected\nCreates a JWT token that will securely identify an account and give it certain permissions.\n\nError codes:\n- **VTAEV** when the password is correct but the email address has not been verified yet.\n- **VTSIT** when too many sign-in attempts failed recently and the next one has to wait.';
+COMMENT ON FUNCTION vibetype.jwt_create(TEXT, TEXT) IS E'@turnstileProtected\nCreates a JWT token that will securely identify an account and give it certain permissions.\n\nError codes:\n- **VTAEV** when the password is correct but the email address has not been verified yet.';
+
+CREATE OR REPLACE FUNCTION vibetype.account_password_reset_request(email_address text, language text, time_zone text DEFAULT 'UTC') RETURNS void
+    LANGUAGE sql STRICT SECURITY DEFINER
+    SET search_path = pg_catalog, public, pg_temp
+    AS $$
+  WITH updated AS (
+    UPDATE vibetype_private.account
+    SET password_reset_verification = gen_random_uuid()
+    WHERE lower(email_address) = lower(account_password_reset_request.email_address)
+    RETURNING id, email_address, password_reset_verification, password_reset_verification_valid_until
+  )
+  INSERT INTO vibetype_private.notification (channel, payload)
+  SELECT
+    'account_password_reset_request',
+    jsonb_pretty(jsonb_build_object(
+    'account', jsonb_build_object(
+      'username', a.username,
+      'email_address', u.email_address,
+      'password_reset_verification', u.password_reset_verification,
+      'password_reset_verification_valid_until', u.password_reset_verification_valid_until
+    ),
+    'template', jsonb_build_object('language', account_password_reset_request.language, 'time_zone', account_password_reset_request.time_zone)
+    ))
+  FROM updated u
+  JOIN vibetype.account a ON a.id = u.id;
+$$;
+
+COMMENT ON FUNCTION vibetype.account_password_reset_request(TEXT, TEXT, TEXT) IS E'@turnstileProtected\nSets a new password reset verification code for an account.';
+
+DROP FUNCTION vibetype_private.rate_limit_clear(TEXT, TEXT);
+DROP FUNCTION vibetype_private.rate_limit_hit(TEXT, TEXT);
+DROP FUNCTION vibetype_private.rate_limit_assert(TEXT, TEXT, INTEGER, INTERVAL, INTERVAL);
+DROP FUNCTION vibetype_private.rate_limit_key(TEXT);
+DROP TABLE vibetype_private.rate_limit;
 
 COMMIT;
