@@ -1,3 +1,9 @@
+## [15.3.0](https://github.com/maevsi/sqitch/compare/15.2.0...15.3.0) (2026-12-04)
+
+### Features
+
+* **upload:** get the upload usage of the invoking account ([#469](https://github.com/maevsi/sqitch/issues/469)) ([126c1a3](https://github.com/maevsi/sqitch/commit/126c1a339f5ba9b11b91b2dc9c4b64b0eefafae0))
+
 ## [15.2.0](https://github.com/maevsi/sqitch/compare/15.1.0...15.2.0) (2026-12-04)
 
 ### Features
