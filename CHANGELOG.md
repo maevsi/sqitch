@@ -1,3 +1,9 @@
+## [15.1.0](https://github.com/maevsi/sqitch/compare/15.0.2...15.1.0) (2026-12-04)
+
+### Features
+
+* **account:** rate limit sign-ins and password reset requests ([#465](https://github.com/maevsi/sqitch/issues/465)) ([4e7267f](https://github.com/maevsi/sqitch/commit/4e7267f0ab9be3940e8cff88ffa01177f9d8fc3d))
+
 ## [15.0.2](https://github.com/maevsi/sqitch/compare/15.0.1...15.0.2) (2026-12-04)
 
 ### Bug Fixes
