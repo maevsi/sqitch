@@ -75,6 +75,7 @@ GRANT USAGE ON SCHEMA vibetype_test TO vibetype_anonymous, vibetype_account;
 \i scenario/model/account_search.sql
 \i scenario/model/account_social_network.sql
 \i scenario/model/account_upload_quota_bytes.sql
+\i scenario/model/achievement_early_bird.sql
 \i scenario/model/attendance.sql
 \i scenario/model/attendance_claim_array.sql
 \i scenario/model/contact.sql

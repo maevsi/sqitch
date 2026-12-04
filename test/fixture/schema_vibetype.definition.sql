@@ -8287,6 +8287,20 @@ CREATE POLICY account_update ON vibetype.account FOR UPDATE USING ((id = vibetyp
 ALTER TABLE vibetype.achievement ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: achievement achievement_early_bird_delete; Type: POLICY; Schema: vibetype; Owner: ci
+--
+
+CREATE POLICY achievement_early_bird_delete ON vibetype.achievement FOR DELETE TO vibetype_account USING (((account_id = vibetype.invoker_account_id()) AND (achievement = 'early_bird'::vibetype.achievement_type)));
+
+
+--
+-- Name: achievement achievement_early_bird_insert; Type: POLICY; Schema: vibetype; Owner: ci
+--
+
+CREATE POLICY achievement_early_bird_insert ON vibetype.achievement FOR INSERT TO vibetype_account WITH CHECK (((account_id = vibetype.invoker_account_id()) AND (achievement = 'early_bird'::vibetype.achievement_type)));
+
+
+--
 -- Name: achievement achievement_select; Type: POLICY; Schema: vibetype; Owner: ci
 --
 
@@ -10000,8 +10014,22 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE vibetype.account_social_network TO vi
 -- Name: TABLE achievement; Type: ACL; Schema: vibetype; Owner: ci
 --
 
-GRANT SELECT ON TABLE vibetype.achievement TO vibetype_account;
+GRANT SELECT,DELETE ON TABLE vibetype.achievement TO vibetype_account;
 GRANT SELECT ON TABLE vibetype.achievement TO vibetype_anonymous;
+
+
+--
+-- Name: COLUMN achievement.account_id; Type: ACL; Schema: vibetype; Owner: ci
+--
+
+GRANT INSERT(account_id) ON TABLE vibetype.achievement TO vibetype_account;
+
+
+--
+-- Name: COLUMN achievement.achievement; Type: ACL; Schema: vibetype; Owner: ci
+--
+
+GRANT INSERT(achievement) ON TABLE vibetype.achievement TO vibetype_account;
 
 
 --
