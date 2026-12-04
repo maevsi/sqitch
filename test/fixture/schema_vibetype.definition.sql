@@ -308,6 +308,27 @@ Deleting an account that organizes many events can take several seconds.';
 
 
 --
+-- Name: account_email_address(); Type: FUNCTION; Schema: vibetype; Owner: ci
+--
+
+CREATE FUNCTION vibetype.account_email_address() RETURNS text
+    LANGUAGE sql STABLE STRICT SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+  SELECT email_address FROM vibetype_private.account WHERE account.id = vibetype.invoker_account_id();
+$$;
+
+
+ALTER FUNCTION vibetype.account_email_address() OWNER TO ci;
+
+--
+-- Name: FUNCTION account_email_address(); Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON FUNCTION vibetype.account_email_address() IS 'Gets the email address of the invoking account, which stays private to it.';
+
+
+--
 -- Name: account_email_address_verification(uuid); Type: FUNCTION; Schema: vibetype; Owner: ci
 --
 
@@ -8958,6 +8979,14 @@ GRANT ALL ON FUNCTION vibetype.account_block_accounts() TO vibetype_account;
 
 REVOKE ALL ON FUNCTION vibetype.account_delete(password text) FROM PUBLIC;
 GRANT ALL ON FUNCTION vibetype.account_delete(password text) TO vibetype_account;
+
+
+--
+-- Name: FUNCTION account_email_address(); Type: ACL; Schema: vibetype; Owner: ci
+--
+
+REVOKE ALL ON FUNCTION vibetype.account_email_address() FROM PUBLIC;
+GRANT ALL ON FUNCTION vibetype.account_email_address() TO vibetype_account;
 
 
 --
