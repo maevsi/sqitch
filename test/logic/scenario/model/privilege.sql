@@ -64,10 +64,11 @@ BEGIN
   PERFORM vibetype_test.invoker_set(_account_b);
   INSERT INTO vibetype.upload(created_by, size_byte) VALUES (_account_b, 1) RETURNING id INTO _upload_b;
 
-  PERFORM vibetype.profile_picture_set(_upload_b);
+  INSERT INTO vibetype.profile_picture(account_id, upload_id) VALUES (_account_b, _upload_b);
 
   BEGIN
-    PERFORM vibetype.profile_picture_set(_upload_a);
+    INSERT INTO vibetype.profile_picture(account_id, upload_id) VALUES (_account_b, _upload_a)
+      ON CONFLICT (account_id) DO UPDATE SET upload_id = EXCLUDED.upload_id;
     RAISE EXCEPTION 'Test failed: another account''s upload was set as profile picture';
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;

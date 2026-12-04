@@ -2833,32 +2833,6 @@ COMMENT ON FUNCTION vibetype.notification_acknowledge(id uuid, is_acknowledged b
 
 
 --
--- Name: profile_picture_set(uuid); Type: FUNCTION; Schema: vibetype; Owner: ci
---
-
-CREATE FUNCTION vibetype.profile_picture_set(upload_id uuid) RETURNS void
-    LANGUAGE sql STRICT
-    AS $$
-  INSERT INTO vibetype.profile_picture(account_id, upload_id)
-  VALUES (
-    current_setting('jwt.claims.sub')::UUID,
-    upload_id
-  )
-  ON CONFLICT (account_id)
-  DO UPDATE SET upload_id = EXCLUDED.upload_id;
-$$;
-
-
-ALTER FUNCTION vibetype.profile_picture_set(upload_id uuid) OWNER TO ci;
-
---
--- Name: FUNCTION profile_picture_set(upload_id uuid); Type: COMMENT; Schema: vibetype; Owner: ci
---
-
-COMMENT ON FUNCTION vibetype.profile_picture_set(upload_id uuid) IS 'Sets the picture with the given upload id as the invoker''s profile picture.';
-
-
---
 -- Name: trigger_contact_check_time_zone(); Type: FUNCTION; Schema: vibetype; Owner: ci
 --
 
@@ -9679,14 +9653,6 @@ REVOKE ALL ON FUNCTION vibetype.legal_term_change() FROM PUBLIC;
 REVOKE ALL ON FUNCTION vibetype.notification_acknowledge(id uuid, is_acknowledged boolean) FROM PUBLIC;
 GRANT ALL ON FUNCTION vibetype.notification_acknowledge(id uuid, is_acknowledged boolean) TO vibetype_anonymous;
 GRANT ALL ON FUNCTION vibetype.notification_acknowledge(id uuid, is_acknowledged boolean) TO vibetype;
-
-
---
--- Name: FUNCTION profile_picture_set(upload_id uuid); Type: ACL; Schema: vibetype; Owner: ci
---
-
-REVOKE ALL ON FUNCTION vibetype.profile_picture_set(upload_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION vibetype.profile_picture_set(upload_id uuid) TO vibetype_account;
 
 
 --
