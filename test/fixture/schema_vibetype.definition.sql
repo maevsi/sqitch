@@ -2324,7 +2324,12 @@ ALTER FUNCTION vibetype.invite(guest_id uuid, language text) OWNER TO ci;
 -- Name: FUNCTION invite(guest_id uuid, language text); Type: COMMENT; Schema: vibetype; Owner: ci
 --
 
-COMMENT ON FUNCTION vibetype.invite(guest_id uuid, language text) IS 'Adds a notification for the invitation channel.\n\nError codes:\n- **P0002** when the guest, event, contact, the contact email address, or the account email address is not accessible.\n- **VTEUP** when the event is a draft or not yet published.';
+COMMENT ON FUNCTION vibetype.invite(guest_id uuid, language text) IS '@behavior -*
+Adds a notification for the invitation channel. Not executable by accounts while platform-sent invitation emails are disabled.
+
+Error codes:
+- **P0002** when the guest, event, contact, the contact email address, or the account email address is not accessible.
+- **VTEUP** when the event is a draft or not yet published.';
 
 
 --
@@ -9545,7 +9550,6 @@ GRANT ALL ON FUNCTION vibetype.guest_count(event_id uuid) TO vibetype_anonymous;
 --
 
 REVOKE ALL ON FUNCTION vibetype.invite(guest_id uuid, language text) FROM PUBLIC;
-GRANT ALL ON FUNCTION vibetype.invite(guest_id uuid, language text) TO vibetype_account;
 
 
 --

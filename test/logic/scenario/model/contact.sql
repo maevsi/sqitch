@@ -452,7 +452,7 @@ BEGIN
   guestId := vibetype_test.guest_create(accountA, eventA, contactId);
 
   PERFORM vibetype_test.invoker_set(accountA);
-  PERFORM vibetype.invite(guestId, 'de');
+  PERFORM vibetype_test.invite(guestId, 'de');
   PERFORM vibetype_test.invoker_set_previous();
 
   _email_address := vibetype_test.notification_payload_latest('event_invitation') -> 'data' -> 'contact' ->> 'emailAddress';

@@ -150,7 +150,7 @@ BEGIN
     SET display_name = 'Jonas Thelemann'
     WHERE id = accountA;
 
-  PERFORM vibetype.invite(guestAB, 'de');
+  PERFORM vibetype_test.invite(guestAB, 'de');
 
   PERFORM vibetype_test.invoker_set_previous();
 

@@ -1,3 +1,9 @@
+## [15.0.2](https://github.com/maevsi/sqitch/compare/15.0.1...15.0.2) (2026-12-04)
+
+### Bug Fixes
+
+* **invite:** keep accounts from sending platform invitation emails ([#466](https://github.com/maevsi/sqitch/issues/466)) ([761fbbf](https://github.com/maevsi/sqitch/commit/761fbbf123e755b90c54c8dd0f716ca4f1023a65))
+
 ## [15.0.1](https://github.com/maevsi/sqitch/compare/15.0.0...15.0.1) (2026-12-03)
 
 ### Bug Fixes
