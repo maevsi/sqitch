@@ -1,3 +1,9 @@
+## [15.0.1](https://github.com/maevsi/sqitch/compare/15.0.0...15.0.1) (2026-12-03)
+
+### Bug Fixes
+
+* **account:** match email addresses and usernames case-insensitively on sign-in ([#464](https://github.com/maevsi/sqitch/issues/464)) ([823562c](https://github.com/maevsi/sqitch/commit/823562c46a7cfb8353d5830a799de8aa5b29ac79))
+
 ## [15.0.0](https://github.com/maevsi/sqitch/compare/14.5.0...15.0.0) (2026-12-02)
 
 ### ⚠ BREAKING CHANGES
