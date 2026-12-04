@@ -23,6 +23,9 @@ ALTER TABLE vibetype_private.rate_limit ENABLE ROW LEVEL SECURITY;
 \set role_service_grafana_username `cat /run/secrets/postgres-role-service-grafana-username`
 GRANT SELECT ON TABLE vibetype_private.rate_limit TO :role_service_grafana_username;
 
+-- Without a policy, row level security would hide every row from the alerts that read this table.
+CREATE POLICY rate_limit_select_grafana ON vibetype_private.rate_limit FOR SELECT TO :role_service_grafana_username USING (true);
+
 CREATE FUNCTION vibetype_private.rate_limit_key(identifier TEXT) RETURNS TEXT
     LANGUAGE sql IMMUTABLE STRICT
     AS $$

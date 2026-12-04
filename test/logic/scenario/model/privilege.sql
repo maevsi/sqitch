@@ -170,6 +170,23 @@ BEGIN
 END $$;
 ROLLBACK TO SAVEPOINT grafana_columns;
 
+-- The sign-in alerts read the rate limit table as grafana, which row level security would leave empty without a policy.
+SAVEPOINT grafana_rate_limit;
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_policies
+    WHERE schemaname = 'vibetype_private'
+      AND tablename = 'rate_limit'
+      AND cmd IN ('SELECT', 'ALL')
+      AND 'grafana' = ANY (roles)
+  ) THEN
+    RAISE EXCEPTION 'Test failed: no policy lets grafana read the rate limit table';
+  END IF;
+END $$;
+ROLLBACK TO SAVEPOINT grafana_rate_limit;
+
 -- A request without a token runs as the PostGraphile connection role, which must not act as the service role.
 SAVEPOINT postgraphile_service_role;
 DO $$

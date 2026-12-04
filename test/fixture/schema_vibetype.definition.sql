@@ -8915,6 +8915,13 @@ CREATE POLICY email_service_vibetype_all ON vibetype_private.email TO vibetype U
 ALTER TABLE vibetype_private.rate_limit ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: rate_limit rate_limit_select_grafana; Type: POLICY; Schema: vibetype_private; Owner: ci
+--
+
+CREATE POLICY rate_limit_select_grafana ON vibetype_private.rate_limit FOR SELECT TO grafana USING (true);
+
+
+--
 -- Name: SCHEMA vibetype; Type: ACL; Schema: -; Owner: ci
 --
 
