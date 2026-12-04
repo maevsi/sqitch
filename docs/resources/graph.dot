@@ -1,5 +1,5 @@
 digraph SchemaCrawler_Diagram {
-	graph [bb="0,0,13797,5345.5",
+	graph [bb="0,0,13797,5586.2",
 		fontname=Helvetica,
 		label=<
       <table border="1" cellborder="0" cellspacing="0" color="#888888">
@@ -3547,4 +3547,58 @@ Reference to the uploaded file.</td>
     >,
 		pos="13030,5213",
 		width=7.7986];
+	rate_limit_c10683c7	[height=3.0903,
+		label=<
+      <table border="1" cellborder="0" cellspacing="0" color="#888888">
+	<tr>
+		<td colspan='2' bgcolor='#F2C2D6' align='left'><b><i>vibetype_private.rate_limit</i></b></td>
+		<td bgcolor='#F2C2D6' align='right'>[table]</td>
+	</tr>
+	<tr>
+		<td colspan='3' align='left'>Attempts per action and key, e.g. failed sign-ins per account or password reset requests per email address, that rate limit further attempts.</td>
+	</tr>
+	<tr>
+		<td port='action_af9734f.start' align='left'><b><i>action</i></b></td>
+		<td align='left'> </td>
+		<td port='action_af9734f.end' align='left'>text not null</td>
+	</tr>
+	<tr>
+		<td align='left'></td>
+		<td align='left'> </td>
+		<td align='left'>The rate limited action, e.g. `jwt_create`.</td>
+	</tr>
+	<tr>
+		<td port='key_5fcb9378.start' align='left'><b><i>key</i></b></td>
+		<td align='left'> </td>
+		<td port='key_5fcb9378.end' align='left'>text not null</td>
+	</tr>
+	<tr>
+		<td align='left'></td>
+		<td align='left'> </td>
+		<td align='left'>The subject of the limit, e.g. an account's id, or for an identifier the hex-encoded SHA-256 hash of its lowercased form.</td>
+	</tr>
+	<tr>
+		<td port='count_65714628.start' align='left'>count</td>
+		<td align='left'> </td>
+		<td port='count_65714628.end' align='left'>int4 not null</td>
+	</tr>
+	<tr>
+		<td align='left'></td>
+		<td align='left'> </td>
+		<td align='left'>The number of counted attempts since the counter was last cleared.</td>
+	</tr>
+	<tr>
+		<td port='last_at_5cfbc395.start' align='left'>last_at</td>
+		<td align='left'> </td>
+		<td port='last_at_5cfbc395.end' align='left'>timestamptz not null</td>
+	</tr>
+	<tr>
+		<td align='left'></td>
+		<td align='left'> </td>
+		<td align='left'>The timestamp of the latest counted attempt.</td>
+	</tr>
+      </table>
+    >,
+		pos="13030,5475",
+		width=14.778];
 }
