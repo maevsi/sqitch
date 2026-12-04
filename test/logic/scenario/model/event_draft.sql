@@ -165,7 +165,7 @@ BEGIN
   UPDATE vibetype.event SET published_at = NULL WHERE id = eventA;
 
   BEGIN
-    PERFORM vibetype.invite(guestAB, 'de');
+    PERFORM vibetype_test.invite(guestAB, 'de');
     RAISE EXCEPTION 'Test failed (event_draft_invite): inviting to an unpublished event should fail';
   EXCEPTION WHEN OTHERS THEN
     IF SQLSTATE <> 'VTEUP' THEN
@@ -254,7 +254,7 @@ BEGIN
 
     PERFORM vibetype_test.invoker_set(accountA);
     BEGIN
-      PERFORM vibetype.invite(guestAB, 'de');
+      PERFORM vibetype_test.invite(guestAB, 'de');
       RAISE EXCEPTION 'Test failed (event_draft_scheduled): inviting to a scheduled event should fail';
     EXCEPTION WHEN OTHERS THEN
       IF SQLSTATE <> 'VTEUP' THEN
