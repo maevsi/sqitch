@@ -806,7 +806,7 @@ CREATE FUNCTION vibetype.account_upload_usage_bytes() RETURNS bigint
     LANGUAGE sql STABLE STRICT SECURITY DEFINER
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
-  SELECT vibetype_private.upload_usage_bytes(vibetype.invoker_account_id());
+  SELECT COALESCE(SUM(size_byte), 0) FROM vibetype.upload WHERE created_by = vibetype.invoker_account_id();
 $$;
 
 
@@ -816,7 +816,7 @@ ALTER FUNCTION vibetype.account_upload_usage_bytes() OWNER TO ci;
 -- Name: FUNCTION account_upload_usage_bytes(); Type: COMMENT; Schema: vibetype; Owner: ci
 --
 
-COMMENT ON FUNCTION vibetype.account_upload_usage_bytes() IS 'Gets the upload usage in bytes that counts against the invoking account''s quota.';
+COMMENT ON FUNCTION vibetype.account_upload_usage_bytes() IS 'Gets the upload usage in bytes that counts against the invoking account''s quota, unfinished uploads included.';
 
 
 --
@@ -3200,6 +3200,7 @@ CREATE FUNCTION vibetype.trigger_upload_insert() RETURNS trigger
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
 DECLARE
+  _current_usage BIGINT;
   _quota BIGINT;
 BEGIN
   -- The lock makes concurrent inserts of an account wait for each other, so each one counts the uploads of the ones before it.
@@ -3209,7 +3210,12 @@ BEGIN
     WHERE id = NEW.created_by
     FOR NO KEY UPDATE;
 
-  IF (vibetype_private.upload_usage_bytes(NEW.created_by) + NEW.size_byte) > _quota THEN
+  SELECT COALESCE(SUM(size_byte), 0)
+    INTO _current_usage
+    FROM vibetype.upload
+    WHERE created_by = NEW.created_by;
+
+  IF (_current_usage + NEW.size_byte) > _quota THEN
     RAISE 'Upload quota limit reached!' USING ERRCODE = 'disk_full';
   END IF;
 
@@ -4265,29 +4271,6 @@ ALTER FUNCTION vibetype_private.upload_is_own(upload_id uuid) OWNER TO ci;
 --
 
 COMMENT ON FUNCTION vibetype_private.upload_is_own(upload_id uuid) IS 'Returns whether the given upload was created by the invoker.';
-
-
---
--- Name: upload_usage_bytes(uuid); Type: FUNCTION; Schema: vibetype_private; Owner: ci
---
-
-CREATE FUNCTION vibetype_private.upload_usage_bytes(account_id uuid) RETURNS bigint
-    LANGUAGE sql STABLE STRICT
-    AS $$
-  SELECT COALESCE(SUM(size_byte), 0)
-    FROM vibetype.upload
-    WHERE created_by = upload_usage_bytes.account_id
-      AND (storage_key IS NOT NULL OR created_at > CURRENT_TIMESTAMP - INTERVAL '1 day');
-$$;
-
-
-ALTER FUNCTION vibetype_private.upload_usage_bytes(account_id uuid) OWNER TO ci;
-
---
--- Name: FUNCTION upload_usage_bytes(account_id uuid); Type: COMMENT; Schema: vibetype_private; Owner: ci
---
-
-COMMENT ON FUNCTION vibetype_private.upload_usage_bytes(account_id uuid) IS 'Sums the sizes of an account''s uploads, leaving out uploads that never finished within a day, as their files never reached the storage.';
 
 
 --
@@ -9994,13 +9977,6 @@ REVOKE ALL ON FUNCTION vibetype_private.tsquery_prefix(ts_config regconfig, sear
 
 REVOKE ALL ON FUNCTION vibetype_private.upload_is_own(upload_id uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION vibetype_private.upload_is_own(upload_id uuid) TO vibetype_account;
-
-
---
--- Name: FUNCTION upload_usage_bytes(account_id uuid); Type: ACL; Schema: vibetype_private; Owner: ci
---
-
-REVOKE ALL ON FUNCTION vibetype_private.upload_usage_bytes(account_id uuid) FROM PUBLIC;
 
 
 --

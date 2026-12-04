@@ -2,7 +2,7 @@
 
 BEGIN;
 
--- Finished and fresh unfinished uploads count, stale unfinished ones and those of other accounts don't.
+-- Finished and unfinished uploads of the invoker count, those of other accounts don't.
 SAVEPOINT account_upload_usage_bytes;
 DO $$
 DECLARE
@@ -22,8 +22,8 @@ BEGIN
 
   usageBytes := vibetype.account_upload_usage_bytes();
 
-  IF usageBytes IS DISTINCT FROM 11 THEN
-    RAISE EXCEPTION 'Test failed: account_upload_usage_bytes returned % instead of 11', usageBytes;
+  IF usageBytes IS DISTINCT FROM 111 THEN
+    RAISE EXCEPTION 'Test failed: account_upload_usage_bytes returned % instead of 111', usageBytes;
   END IF;
 END $$;
 ROLLBACK TO SAVEPOINT account_upload_usage_bytes;
