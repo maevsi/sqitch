@@ -25,7 +25,14 @@ BEGIN
 
   PERFORM vibetype_test.invoker_set(accountA);
 
-  invitationId := vibetype.invite(guestAB, 'de');
+  BEGIN
+    PERFORM vibetype.invite(guestAB, 'de');
+    RAISE EXCEPTION 'Test failed: accounts should not be able to send invitation emails';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+
+  invitationId := vibetype_test.invite(guestAB, 'de');
 
   SELECT guest_id, created_by, channel INTO rec
   FROM vibetype.notification_invitation

@@ -117,3 +117,15 @@ BEGIN
 END $$ LANGUAGE plpgsql;
 
 GRANT EXECUTE ON FUNCTION vibetype_test.guest_companion_get(TEXT, UUID, UUID) TO vibetype_account, vibetype_anonymous;
+
+
+-- Calls the invite function, which accounts may no longer execute, with the invoker's claims kept.
+CREATE OR REPLACE FUNCTION vibetype_test.invite (
+  _guest_id UUID,
+  _language TEXT
+) RETURNS VOID AS $$
+BEGIN
+  PERFORM vibetype.invite(_guest_id, _language);
+END $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp;
+
+GRANT EXECUTE ON FUNCTION vibetype_test.invite(UUID, TEXT) TO vibetype_account;
