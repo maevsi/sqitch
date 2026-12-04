@@ -1,3 +1,9 @@
+## [15.4.0](https://github.com/maevsi/sqitch/compare/15.3.0...15.4.0) (2026-12-04)
+
+### Features
+
+* **achievement:** let accounts join and leave the early bird program ([#473](https://github.com/maevsi/sqitch/issues/473)) ([5c925a7](https://github.com/maevsi/sqitch/commit/5c925a7d1037722ba482852a642755dfe8a49db3))
+
 ## [15.3.0](https://github.com/maevsi/sqitch/compare/15.2.0...15.3.0) (2026-12-04)
 
 ### Features
