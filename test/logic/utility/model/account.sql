@@ -93,6 +93,65 @@ $$;
 GRANT EXECUTE ON FUNCTION vibetype_test.account_select_by_email_address(TEXT) TO vibetype_account;
 
 
+CREATE OR REPLACE FUNCTION vibetype_test.rate_limit_age(_age INTERVAL)
+RETURNS VOID
+    LANGUAGE sql STRICT SECURITY DEFINER
+    SET search_path = pg_catalog, public, pg_temp
+    AS $$
+  UPDATE vibetype_private.rate_limit
+  SET last_at = last_at - _age;
+$$;
+
+GRANT EXECUTE ON FUNCTION vibetype_test.rate_limit_age(INTERVAL) TO vibetype_account;
+
+
+CREATE OR REPLACE FUNCTION vibetype_test.rate_limit_count(_action TEXT DEFAULT NULL, _key TEXT DEFAULT NULL)
+RETURNS BIGINT
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path = pg_catalog, public, pg_temp
+    AS $$
+  SELECT coalesce(sum(count), 0)::BIGINT
+  FROM vibetype_private.rate_limit
+  WHERE (_action IS NULL OR action = _action)
+    AND (_key IS NULL OR key = _key);
+$$;
+
+GRANT EXECUTE ON FUNCTION vibetype_test.rate_limit_count(TEXT, TEXT) TO vibetype_account;
+
+
+CREATE OR REPLACE FUNCTION vibetype_test.rate_limit_function_executable(_role TEXT, _function TEXT)
+RETURNS BOOLEAN
+    LANGUAGE sql STABLE STRICT SECURITY DEFINER
+    SET search_path = pg_catalog, public, pg_temp
+    AS $$
+  SELECT pg_catalog.has_function_privilege(_role, _function, 'EXECUTE');
+$$;
+
+GRANT EXECUTE ON FUNCTION vibetype_test.rate_limit_function_executable(TEXT, TEXT) TO vibetype_account;
+
+
+CREATE OR REPLACE FUNCTION vibetype_test.rate_limit_insert(_action TEXT, _key TEXT, _count INTEGER, _last_at TIMESTAMPTZ)
+RETURNS VOID
+    LANGUAGE sql STRICT SECURITY DEFINER
+    SET search_path = pg_catalog, public, pg_temp
+    AS $$
+  INSERT INTO vibetype_private.rate_limit (action, key, count, last_at) VALUES (_action, _key, _count, _last_at);
+$$;
+
+GRANT EXECUTE ON FUNCTION vibetype_test.rate_limit_insert(TEXT, TEXT, INTEGER, TIMESTAMPTZ) TO vibetype_account;
+
+
+CREATE OR REPLACE FUNCTION vibetype_test.rate_limit_keys(_action TEXT DEFAULT NULL)
+RETURNS TEXT[]
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path = pg_catalog, public, pg_temp
+    AS $$
+  SELECT coalesce(array_agg(key), ARRAY[]::TEXT[]) FROM vibetype_private.rate_limit WHERE _action IS NULL OR action = _action;
+$$;
+
+GRANT EXECUTE ON FUNCTION vibetype_test.rate_limit_keys(TEXT) TO vibetype_account;
+
+
 CREATE OR REPLACE FUNCTION vibetype_test.account_test(
   _test_case TEXT,
   _invoker_account_id UUID,

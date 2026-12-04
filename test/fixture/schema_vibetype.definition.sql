@@ -444,14 +444,22 @@ COMMENT ON FUNCTION vibetype.account_password_reset(code uuid, password text) IS
 --
 
 CREATE FUNCTION vibetype.account_password_reset_request(email_address text, language text, time_zone text DEFAULT 'UTC'::text) RETURNS void
-    LANGUAGE sql STRICT SECURITY DEFINER
+    LANGUAGE plpgsql STRICT SECURITY DEFINER
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
+DECLARE
+  _key TEXT := vibetype_private.rate_limit_key(account_password_reset_request.email_address);
+BEGIN
+  PERFORM vibetype_private.rate_limit_assert('account_password_reset_request', _key, 3, INTERVAL '15 minutes', INTERVAL '15 minutes');
+
+  -- Every request counts, for known and unknown addresses alike, so this reveals nothing about account existence.
+  PERFORM vibetype_private.rate_limit_hit('account_password_reset_request', _key);
+
   WITH updated AS (
     UPDATE vibetype_private.account
     SET password_reset_verification = gen_random_uuid()
-    WHERE lower(email_address) = lower(account_password_reset_request.email_address)
-    RETURNING id, email_address, password_reset_verification, password_reset_verification_valid_until
+    WHERE lower(account.email_address) = lower(account_password_reset_request.email_address)
+    RETURNING account.id, account.email_address, account.password_reset_verification, account.password_reset_verification_valid_until
   )
   INSERT INTO vibetype_private.notification (channel, payload)
   SELECT
@@ -467,6 +475,7 @@ CREATE FUNCTION vibetype.account_password_reset_request(email_address text, lang
     ))
   FROM updated u
   JOIN vibetype.account a ON a.id = u.id;
+END;
 $$;
 
 
@@ -477,7 +486,10 @@ ALTER FUNCTION vibetype.account_password_reset_request(email_address text, langu
 --
 
 COMMENT ON FUNCTION vibetype.account_password_reset_request(email_address text, language text, time_zone text) IS '@turnstileProtected
-Sets a new password reset verification code for an account.';
+Sets a new password reset verification code for an account.
+
+Error codes:
+- **VTRLE** when too many password resets were requested for the email address recently and the next one has to wait.';
 
 
 --
@@ -2349,8 +2361,22 @@ CREATE FUNCTION vibetype.jwt_create(username text, password text) RETURNS vibety
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $_$
 DECLARE
+  _account_id UUID;
+  _key TEXT;
   _result RECORD;
 BEGIN
+  _account_id := CASE
+    WHEN position('@' IN jwt_create.username) = 0 THEN
+      (SELECT account.id FROM vibetype.account WHERE lower(account.username) = lower(jwt_create.username))
+    ELSE
+      (SELECT id FROM vibetype_private.account WHERE lower(email_address) = lower(jwt_create.username))
+  END;
+
+  -- Known and unknown identifiers are limited alike, so this reveals nothing about account existence.
+  _key := COALESCE(_account_id::TEXT, vibetype_private.rate_limit_key(jwt_create.username));
+
+  PERFORM vibetype_private.rate_limit_assert('jwt_create', _key, 5, INTERVAL '1 minute', INTERVAL '15 minutes');
+
   WITH
   _current_time AS (
     SELECT date_trunc('second', CURRENT_TIMESTAMP) AS now
@@ -2359,13 +2385,7 @@ BEGIN
     SELECT COALESCE(current_setting('vibetype.jwt_expiry_duration', true), '1 day')::INTERVAL AS duration
   ),
   _account_lookup AS (
-    SELECT
-      CASE
-        WHEN position('@' IN jwt_create.username) = 0 THEN
-          (SELECT account.id FROM vibetype.account WHERE lower(account.username) = lower(jwt_create.username))
-        ELSE
-          (SELECT id FROM vibetype_private.account WHERE lower(email_address) = lower(jwt_create.username))
-      END AS id
+    SELECT _account_id AS id
   ),
   _account_validation AS MATERIALIZED (
     SELECT
@@ -2443,6 +2463,12 @@ BEGIN
     RAISE 'The email address has not been verified yet!' USING ERRCODE = 'VTAEV';
   END IF;
 
+  IF _result.token IS NULL THEN
+    PERFORM vibetype_private.rate_limit_hit('jwt_create', _key);
+  ELSE
+    PERFORM vibetype_private.rate_limit_clear('jwt_create', _key);
+  END IF;
+
   RETURN _result.token;
 END;
 $_$;
@@ -2458,7 +2484,8 @@ COMMENT ON FUNCTION vibetype.jwt_create(username text, password text) IS '@turns
 Creates a JWT token that will securely identify an account and give it certain permissions.
 
 Error codes:
-- **VTAEV** when the password is correct but the email address has not been verified yet.';
+- **VTAEV** when the password is correct but the email address has not been verified yet.
+- **VTRLE** when too many sign-in attempts failed recently and the next one has to wait.';
 
 
 --
@@ -3393,6 +3420,106 @@ ALTER FUNCTION vibetype_private.guest_claim_contact_link(account_id uuid, guest_
 --
 
 COMMENT ON FUNCTION vibetype_private.guest_claim_contact_link(account_id uuid, guest_ids uuid[]) IS 'Links the contacts of the given guests to the given account, so their invitations outlast the session that claimed them. Skips a contact whose creator already has one for the account, which the unique constraint on `created_by` and `account_id` would reject, and the contacts of accounts the account blocks. Returns the number of linked contacts.';
+
+
+--
+-- Name: rate_limit_assert(text, text, integer, interval, interval); Type: FUNCTION; Schema: vibetype_private; Owner: ci
+--
+
+CREATE FUNCTION vibetype_private.rate_limit_assert(action text, key text, threshold integer, wait_base interval, wait_max interval) RETURNS void
+    LANGUAGE plpgsql STRICT
+    AS $$
+BEGIN
+  DELETE FROM vibetype_private.rate_limit
+  WHERE last_at < CURRENT_TIMESTAMP - INTERVAL '1 day';
+
+  IF EXISTS (
+    SELECT 1
+    FROM vibetype_private.rate_limit
+    WHERE rate_limit.action = rate_limit_assert.action
+      AND rate_limit.key = rate_limit_assert.key
+      AND rate_limit.count >= rate_limit_assert.threshold
+      AND CURRENT_TIMESTAMP < rate_limit.last_at + least(rate_limit_assert.wait_base * 2 ^ least(rate_limit.count - rate_limit_assert.threshold, 10), rate_limit_assert.wait_max)
+  ) THEN
+    RAISE 'Too many attempts, try again later!' USING ERRCODE = 'VTRLE';
+  END IF;
+END;
+$$;
+
+
+ALTER FUNCTION vibetype_private.rate_limit_assert(action text, key text, threshold integer, wait_base interval, wait_max interval) OWNER TO ci;
+
+--
+-- Name: FUNCTION rate_limit_assert(action text, key text, threshold integer, wait_base interval, wait_max interval); Type: COMMENT; Schema: vibetype_private; Owner: ci
+--
+
+COMMENT ON FUNCTION vibetype_private.rate_limit_assert(action text, key text, threshold integer, wait_base interval, wait_max interval) IS 'Deletes rows older than a day and raises `VTRLE` when the key has reached the threshold and its wait, which doubles with each further attempt up to the maximum, has not passed yet.';
+
+
+--
+-- Name: rate_limit_clear(text, text); Type: FUNCTION; Schema: vibetype_private; Owner: ci
+--
+
+CREATE FUNCTION vibetype_private.rate_limit_clear(action text, key text) RETURNS void
+    LANGUAGE sql STRICT
+    AS $$
+  DELETE FROM vibetype_private.rate_limit
+  WHERE rate_limit.action = rate_limit_clear.action
+    AND rate_limit.key = rate_limit_clear.key;
+$$;
+
+
+ALTER FUNCTION vibetype_private.rate_limit_clear(action text, key text) OWNER TO ci;
+
+--
+-- Name: FUNCTION rate_limit_clear(action text, key text); Type: COMMENT; Schema: vibetype_private; Owner: ci
+--
+
+COMMENT ON FUNCTION vibetype_private.rate_limit_clear(action text, key text) IS 'Resets the counter of the key.';
+
+
+--
+-- Name: rate_limit_hit(text, text); Type: FUNCTION; Schema: vibetype_private; Owner: ci
+--
+
+CREATE FUNCTION vibetype_private.rate_limit_hit(action text, key text) RETURNS void
+    LANGUAGE sql STRICT
+    AS $$
+  INSERT INTO vibetype_private.rate_limit (action, key)
+  VALUES (rate_limit_hit.action, rate_limit_hit.key)
+  ON CONFLICT (action, key) DO UPDATE
+  SET count = rate_limit.count + 1, last_at = CURRENT_TIMESTAMP;
+$$;
+
+
+ALTER FUNCTION vibetype_private.rate_limit_hit(action text, key text) OWNER TO ci;
+
+--
+-- Name: FUNCTION rate_limit_hit(action text, key text); Type: COMMENT; Schema: vibetype_private; Owner: ci
+--
+
+COMMENT ON FUNCTION vibetype_private.rate_limit_hit(action text, key text) IS 'Counts an attempt for the key.';
+
+
+--
+-- Name: rate_limit_key(text); Type: FUNCTION; Schema: vibetype_private; Owner: ci
+--
+
+CREATE FUNCTION vibetype_private.rate_limit_key(identifier text) RETURNS text
+    LANGUAGE sql IMMUTABLE STRICT
+    AS $$
+  -- Identifiers are keyed by a hash, so no plaintext of them is stored.
+  SELECT encode(sha256(convert_to(lower(rate_limit_key.identifier), 'UTF8')), 'hex');
+$$;
+
+
+ALTER FUNCTION vibetype_private.rate_limit_key(identifier text) OWNER TO ci;
+
+--
+-- Name: FUNCTION rate_limit_key(identifier text); Type: COMMENT; Schema: vibetype_private; Owner: ci
+--
+
+COMMENT ON FUNCTION vibetype_private.rate_limit_key(identifier text) IS 'Returns the hex-encoded SHA-256 hash of an identifier''s lowercased form, to be used as rate limit key.';
 
 
 --
@@ -6199,6 +6326,55 @@ COMMENT ON COLUMN vibetype_private.notification.created_at IS 'The timestamp of 
 
 
 --
+-- Name: rate_limit; Type: TABLE; Schema: vibetype_private; Owner: ci
+--
+
+CREATE TABLE vibetype_private.rate_limit (
+    action text NOT NULL,
+    key text NOT NULL,
+    count integer DEFAULT 1 NOT NULL,
+    last_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+ALTER TABLE vibetype_private.rate_limit OWNER TO ci;
+
+--
+-- Name: TABLE rate_limit; Type: COMMENT; Schema: vibetype_private; Owner: ci
+--
+
+COMMENT ON TABLE vibetype_private.rate_limit IS 'Attempts per action and key, e.g. failed sign-ins per account or password reset requests per email address, that rate limit further attempts.';
+
+
+--
+-- Name: COLUMN rate_limit.action; Type: COMMENT; Schema: vibetype_private; Owner: ci
+--
+
+COMMENT ON COLUMN vibetype_private.rate_limit.action IS 'The rate limited action, e.g. `jwt_create`.';
+
+
+--
+-- Name: COLUMN rate_limit.key; Type: COMMENT; Schema: vibetype_private; Owner: ci
+--
+
+COMMENT ON COLUMN vibetype_private.rate_limit.key IS 'The subject of the limit, e.g. an account''s id, or for an identifier the hex-encoded SHA-256 hash of its lowercased form.';
+
+
+--
+-- Name: COLUMN rate_limit.count; Type: COMMENT; Schema: vibetype_private; Owner: ci
+--
+
+COMMENT ON COLUMN vibetype_private.rate_limit.count IS 'The number of counted attempts since the counter was last cleared.';
+
+
+--
+-- Name: COLUMN rate_limit.last_at; Type: COMMENT; Schema: vibetype_private; Owner: ci
+--
+
+COMMENT ON COLUMN vibetype_private.rate_limit.last_at IS 'The timestamp of the latest counted attempt.';
+
+
+--
 -- Name: audit_log id; Type: DEFAULT; Schema: vibetype_private; Owner: ci
 --
 
@@ -6784,6 +6960,14 @@ ALTER TABLE ONLY vibetype_private.notification
 
 
 --
+-- Name: rate_limit rate_limit_pkey; Type: CONSTRAINT; Schema: vibetype_private; Owner: ci
+--
+
+ALTER TABLE ONLY vibetype_private.rate_limit
+    ADD CONSTRAINT rate_limit_pkey PRIMARY KEY (action, key);
+
+
+--
 -- Name: idx_account_block_blocked_account_id; Type: INDEX; Schema: vibetype; Owner: ci
 --
 
@@ -7327,6 +7511,20 @@ CREATE INDEX idx_jwt_updated_by ON vibetype_private.jwt USING btree (updated_by)
 --
 
 COMMENT ON INDEX vibetype_private.idx_jwt_updated_by IS 'B-Tree index to optimize lookups by updater (account ID of last updater).';
+
+
+--
+-- Name: idx_rate_limit_last_at; Type: INDEX; Schema: vibetype_private; Owner: ci
+--
+
+CREATE INDEX idx_rate_limit_last_at ON vibetype_private.rate_limit USING btree (last_at);
+
+
+--
+-- Name: INDEX idx_rate_limit_last_at; Type: COMMENT; Schema: vibetype_private; Owner: ci
+--
+
+COMMENT ON INDEX vibetype_private.idx_rate_limit_last_at IS 'Speeds up deleting expired rows.';
 
 
 --
@@ -8716,6 +8914,19 @@ CREATE POLICY email_service_vibetype_all ON vibetype_private.email TO vibetype U
 
 
 --
+-- Name: rate_limit; Type: ROW SECURITY; Schema: vibetype_private; Owner: ci
+--
+
+ALTER TABLE vibetype_private.rate_limit ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: rate_limit rate_limit_select_grafana; Type: POLICY; Schema: vibetype_private; Owner: ci
+--
+
+CREATE POLICY rate_limit_select_grafana ON vibetype_private.rate_limit FOR SELECT TO grafana USING (true);
+
+
+--
 -- Name: SCHEMA vibetype; Type: ACL; Schema: -; Owner: ci
 --
 
@@ -9561,6 +9772,34 @@ REVOKE ALL ON FUNCTION vibetype_private.guest_claim_contact_link(account_id uuid
 
 
 --
+-- Name: FUNCTION rate_limit_assert(action text, key text, threshold integer, wait_base interval, wait_max interval); Type: ACL; Schema: vibetype_private; Owner: ci
+--
+
+REVOKE ALL ON FUNCTION vibetype_private.rate_limit_assert(action text, key text, threshold integer, wait_base interval, wait_max interval) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION rate_limit_clear(action text, key text); Type: ACL; Schema: vibetype_private; Owner: ci
+--
+
+REVOKE ALL ON FUNCTION vibetype_private.rate_limit_clear(action text, key text) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION rate_limit_hit(action text, key text); Type: ACL; Schema: vibetype_private; Owner: ci
+--
+
+REVOKE ALL ON FUNCTION vibetype_private.rate_limit_hit(action text, key text) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION rate_limit_key(identifier text); Type: ACL; Schema: vibetype_private; Owner: ci
+--
+
+REVOKE ALL ON FUNCTION vibetype_private.rate_limit_key(identifier text) FROM PUBLIC;
+
+
+--
 -- Name: FUNCTION trigger_account_email_address_verification_valid_until(); Type: ACL; Schema: vibetype_private; Owner: ci
 --
 
@@ -10059,6 +10298,13 @@ GRANT SELECT(is_acknowledged) ON TABLE vibetype_private.notification TO grafana;
 --
 
 GRANT SELECT(created_at) ON TABLE vibetype_private.notification TO grafana;
+
+
+--
+-- Name: TABLE rate_limit; Type: ACL; Schema: vibetype_private; Owner: ci
+--
+
+GRANT SELECT ON TABLE vibetype_private.rate_limit TO grafana;
 
 
 --

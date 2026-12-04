@@ -85,4 +85,79 @@ BEGIN
 END $$;
 ROLLBACK TO SAVEPOINT email_case_duplicates_rejected;
 
+SAVEPOINT rate_limit_known_address;
+DO $$
+BEGIN
+  PERFORM vibetype_test.account_registration_verified('username', 'email@example.com');
+
+  FOR i IN 1..3 LOOP
+    PERFORM vibetype.account_password_reset_request('email@example.com', 'en');
+  END LOOP;
+
+  BEGIN
+    PERFORM vibetype.account_password_reset_request('EMail@Example.com', 'en');
+    RAISE EXCEPTION 'Test failed: The fourth request within the window should have been rate limited';
+  EXCEPTION WHEN SQLSTATE 'VTRLE' THEN
+    NULL;
+  END;
+END $$;
+ROLLBACK TO SAVEPOINT rate_limit_known_address;
+
+SAVEPOINT rate_limit_unknown_address;
+DO $$
+BEGIN
+  FOR i IN 1..3 LOOP
+    PERFORM vibetype.account_password_reset_request('unknown@example.com', 'en');
+  END LOOP;
+
+  BEGIN
+    PERFORM vibetype.account_password_reset_request('unknown@example.com', 'en');
+    RAISE EXCEPTION 'Test failed: The fourth request for an unknown address should have been rate limited';
+  EXCEPTION WHEN SQLSTATE 'VTRLE' THEN
+    NULL;
+  END;
+
+  IF vibetype_test.rate_limit_keys('account_password_reset_request') <> ARRAY[encode(sha256(convert_to('unknown@example.com', 'UTF8')), 'hex')] THEN
+    RAISE EXCEPTION 'Test failed: The stored key should be the hash of the lowercased address';
+  END IF;
+END $$;
+ROLLBACK TO SAVEPOINT rate_limit_unknown_address;
+
+SAVEPOINT rate_limit_other_address_unaffected;
+DO $$
+BEGIN
+  PERFORM vibetype_test.account_registration_verified('username', 'email@example.com');
+
+  FOR i IN 1..3 LOOP
+    PERFORM vibetype.account_password_reset_request('email@example.com', 'en');
+  END LOOP;
+
+  PERFORM vibetype.account_password_reset_request('other@example.com', 'en');
+END $$;
+ROLLBACK TO SAVEPOINT rate_limit_other_address_unaffected;
+
+SAVEPOINT rate_limit_window_expires;
+DO $$
+BEGIN
+  PERFORM vibetype_test.account_registration_verified('username', 'email@example.com');
+
+  FOR i IN 1..3 LOOP
+    PERFORM vibetype.account_password_reset_request('email@example.com', 'en');
+  END LOOP;
+
+  PERFORM vibetype_test.rate_limit_age(INTERVAL '14 minutes');
+
+  BEGIN
+    PERFORM vibetype.account_password_reset_request('email@example.com', 'en');
+    RAISE EXCEPTION 'Test failed: The window of 15 minutes should not have passed yet';
+  EXCEPTION WHEN SQLSTATE 'VTRLE' THEN
+    NULL;
+  END;
+
+  PERFORM vibetype_test.rate_limit_age(INTERVAL '2 minutes');
+
+  PERFORM vibetype.account_password_reset_request('email@example.com', 'en');
+END $$;
+ROLLBACK TO SAVEPOINT rate_limit_window_expires;
+
 ROLLBACK;
