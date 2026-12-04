@@ -799,6 +799,27 @@ COMMENT ON FUNCTION vibetype.account_upload_quota_bytes() IS 'Gets the total upl
 
 
 --
+-- Name: account_upload_usage_bytes(); Type: FUNCTION; Schema: vibetype; Owner: ci
+--
+
+CREATE FUNCTION vibetype.account_upload_usage_bytes() RETURNS bigint
+    LANGUAGE sql STABLE STRICT SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+  SELECT COALESCE(SUM(size_byte), 0) FROM vibetype.upload WHERE created_by = vibetype.invoker_account_id();
+$$;
+
+
+ALTER FUNCTION vibetype.account_upload_usage_bytes() OWNER TO ci;
+
+--
+-- Name: FUNCTION account_upload_usage_bytes(); Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON FUNCTION vibetype.account_upload_usage_bytes() IS 'Gets the upload usage in bytes that counts against the invoking account''s quota, unfinished uploads included.';
+
+
+--
 -- Name: achievement_unlock(uuid, text); Type: FUNCTION; Schema: vibetype; Owner: ci
 --
 
@@ -9101,6 +9122,14 @@ GRANT ALL ON FUNCTION vibetype.account_search_match(query text) TO vibetype_anon
 
 REVOKE ALL ON FUNCTION vibetype.account_upload_quota_bytes() FROM PUBLIC;
 GRANT ALL ON FUNCTION vibetype.account_upload_quota_bytes() TO vibetype_account;
+
+
+--
+-- Name: FUNCTION account_upload_usage_bytes(); Type: ACL; Schema: vibetype; Owner: ci
+--
+
+REVOKE ALL ON FUNCTION vibetype.account_upload_usage_bytes() FROM PUBLIC;
+GRANT ALL ON FUNCTION vibetype.account_upload_usage_bytes() TO vibetype_account;
 
 
 --
