@@ -1,3 +1,9 @@
+## [15.2.0](https://github.com/maevsi/sqitch/compare/15.1.0...15.2.0) (2026-12-04)
+
+### Features
+
+* **account:** expose own email address ([#468](https://github.com/maevsi/sqitch/issues/468)) ([15552a2](https://github.com/maevsi/sqitch/commit/15552a22cae86c8bced18d3bfa5b4410e6d2e121))
+
 ## [15.1.0](https://github.com/maevsi/sqitch/compare/15.0.2...15.1.0) (2026-12-04)
 
 ### Features
