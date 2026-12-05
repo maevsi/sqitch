@@ -119,3 +119,7 @@ rate_limit [account_email_address_case_insensitive] 2026-12-04T00:00:00Z Jonas T
 function_account_email_address [privilege_execute_revoke table_account_private function_invoker_account_id role_account] 2026-12-04T00:00:00Z Jonas Thelemann <e-mail+vibetype/sqitch@jonas-thelemann.de> # Get the email address of the invoking account.
 function_account_upload_usage_bytes [privilege_execute_revoke table_upload_policy function_invoker_account_id role_account] 2026-12-04T00:00:00Z Jonas Thelemann <e-mail+vibetype/sqitch@jonas-thelemann.de> # Get the upload usage that counts against the invoking account's quota.
 table_achievement_early_bird [table_achievement function_invoker_account_id role_account] 2026-12-04T00:00:00Z Jonas Thelemann <e-mail+vibetype/sqitch@jonas-thelemann.de> # Let accounts join and leave the early bird program through its achievement.
+role_savenicht [schema_private] 2026-11-24T00:00:00Z Jonas Thelemann <e-mail+vibetype/sqitch@jonas-thelemann.de> # Add role savenicht.
+schema_savenicht [role_savenicht] 2026-12-05T00:00:00Z Minh Dang Hoang <hminhdang05@gmail.com> # Add schema savenicht for the savenicht service role.
+table_event_urls [table_event schema_private role_account] 2026-12-05T13:35:09Z Minh Dang Hoang <hminhdang05@gmail.com> # Add urls, a list of all public pages of an event, with rules that mirror the url column.
+table_event_occurrence [schema_public table_event] 2026-12-05T13:35:09Z Minh Dang Hoang <hminhdang05@gmail.com> # Add event_occurrence, the dates of an event, backfilled from its start and end.
