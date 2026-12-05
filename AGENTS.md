@@ -16,6 +16,7 @@ This is a PostgreSQL migration project using [Sqitch](https://sqitch.org/) for s
 - The GraphQL API exposed should have a simple and consistent surface, especially when it comes to naming
 - Prefer CRUD behavior and constraints over custom functions, to keep the schema simple and maintainable
 - The `vibetype.jwt` composite type defines JWT payload fields; PostGraphile uses it for JWT signing
+- An event has several links and dates: `vibetype.event.urls` lists all its public pages and `vibetype.event_occurrence` all its dates, while `url`, `start` and `"end"` stay the primary values on the event row
 - A new `vibetype.jwt` attribute breaks every positional `ROW(...)::vibetype.jwt` cast, so the migration adding it must replace each function that builds a token
 - Error codes consist of 5 capitalized letters starting with a `VT` prefix: e.g. `VTPLL` for "password length low"
 
@@ -23,6 +24,7 @@ This is a PostgreSQL migration project using [Sqitch](https://sqitch.org/) for s
 
 - `ENABLE ROW LEVEL SECURITY` (RLS) policies to enforce access control on tables
 - Grant `EXECUTE` on functions to the appropriate roles only
+- `ALTER DEFAULT PRIVILEGES` revokes `EXECUTE` from `PUBLIC`, and a CHECK constraint runs with the writer's privileges, so a helper a CHECK calls needs `EXECUTE` for the writing role (e.g. `vibetype_account`)
 - A `FOR ALL` policy's `USING` clause also grants `UPDATE` and `DELETE`, so a broad visibility condition there needs a restrictive policy limiting writes
 - Grant `UPDATE` only on the columns that may change; `@behavior -update` only hides a column from GraphQL, it doesn't protect it
 - Ensure that PostGraphile Smart Comments properly control API exposure

@@ -8,7 +8,7 @@ NETWORK="smoke-${SUFFIX}"
 DATABASE="ci_database"
 POSTGRES_IMAGE="ghcr.io/maevsi/postgres:1.0.0"
 TARGET="db:pg://ci:postgres@${CONTAINER_DB}:5432/${DATABASE}"
-ROLES="gizmosql grafana postgraphile reccoom vibetype zammad"
+ROLES="gizmosql grafana postgraphile reccoom savenicht vibetype zammad"
 SECRETS_DIR=""
 
 echo "::group::Environment"
