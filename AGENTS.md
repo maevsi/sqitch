@@ -68,7 +68,7 @@ Breaking changes get `!` in the title and target `beta`, where they wait until t
 ## Docker
 
 - You may need to use `sudo` to run Docker
-- The test image is `ghcr.io/maevsi/postgres` with sqitch built from CPAN, and it runs no init script, so the `extension_postgis` migration alone must create PostGIS
+- The test image is `ghcr.io/maevsi/postgres` with sqitch from CPAN on top of its Alpine-packaged dependencies, and it runs no init script, so the `extension_postgis` migration alone must create PostGIS
 
 ## General instructions
 

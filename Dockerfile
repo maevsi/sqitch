@@ -34,7 +34,8 @@ COPY ./src ./
 
 
 ###########################
-# Alpine packages no sqitch (https://github.com/sqitchers/sqitch/issues/351#issuecomment-614153859), so it is built from CPAN.
+# Alpine packages no sqitch (https://github.com/sqitchers/sqitch/issues/351#issuecomment-614153859), so it comes from CPAN.
+# Its dependencies come from Alpine where packaged, as compiling them from CPAN takes minutes, which leaves a few pure-Perl ones for cpanm.
 FROM ghcr.io/maevsi/postgres:2.0.1@sha256:11bbcefc55a7312ec0a36e54e54e8add8cffdfdf2a3db05900eb9ad0186d4b14 AS postgres-base
 
 ENV POSTGRES_DB=ci_database
@@ -47,10 +48,41 @@ ENV TZ=UTC
 
 WORKDIR /srv/app
 
-RUN apk add --no-cache jq perl perl-dbd-pg \
-  && apk add --no-cache --virtual .sqitch-build build-base perl-app-cpanminus perl-dev \
+RUN apk add --no-cache \
+    jq \
+    make \
+    perl-algorithm-backoff \
+    perl-app-cpanminus \
+    perl-clone \
+    perl-datetime \
+    perl-datetime-timezone \
+    perl-dbd-pg \
+    perl-devel-stacktrace \
+    perl-encode-locale \
+    perl-file-which \
+    perl-hash-merge \
+    perl-ipc-run3 \
+    perl-ipc-system-simple \
+    perl-list-moreutils \
+    perl-module-build \
+    perl-module-runtime \
+    perl-moo \
+    perl-moox-types-mooselike \
+    perl-namespace-autoclean \
+    perl-params-util \
+    perl-path-class \
+    perl-perlio-utf8_strict \
+    perl-pod-parser \
+    perl-string-shellquote \
+    perl-sub-exporter \
+    perl-term-readkey \
+    perl-test-exception \
+    perl-try-tiny \
+    perl-type-tiny \
+    perl-uri \
+    perl-uri-db \
+    perl-yaml-tiny \
   && cpanm --notest --quiet "App::Sqitch@${SQITCH_VERSION}" \
-  && apk del .sqitch-build \
   && rm -rf /root/.cpanm \
   && mkdir -p /run/secrets \
   && echo "gizmosql"      > /run/secrets/postgres-role-service-gizmosql-username \
