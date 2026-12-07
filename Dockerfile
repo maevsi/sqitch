@@ -34,33 +34,24 @@ COPY ./src ./
 
 
 ###########################
-# sqitch is not available for alpine linux as of 2025-11-20 (https://github.com/sqitchers/sqitch/issues/351#issuecomment-614153859)
-FROM postgres:19.0-trixie@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e AS postgres-base
+# Alpine packages no sqitch (https://github.com/sqitchers/sqitch/issues/351#issuecomment-614153859), so it is built from CPAN.
+FROM ghcr.io/maevsi/postgres:2.0.1@sha256:11bbcefc55a7312ec0a36e54e54e8add8cffdfdf2a3db05900eb9ad0186d4b14 AS postgres-base
 
 ENV POSTGRES_DB=ci_database
 ENV POSTGRES_PASSWORD_FILE=/run/secrets/postgres-password
 ENV POSTGRES_USER=ci
 
-# renovate: datasource=deb distro=debian depName=jq suite=trixie
-ENV JQ_VERSION="1.7.1-6+deb13u4"
-# renovate: datasource=deb distro=debian depName=sqitch suite=trixie
-ENV SQITCH_VERSION="1.5.2-1"
+ENV SQITCH_VERSION="1.6.1"
+# sqitch fails with "Cannot determine local time zone" otherwise, as Alpine has no /etc/localtime.
+ENV TZ=UTC
 
 WORKDIR /srv/app
 
-# plain HTTP to apt.postgresql.org gets blocked with 403 behind TLS-inspecting proxies, and HTTPS needs the certificates that the base image lacks, which come from Debian's sources alone
-RUN mv /etc/apt/sources.list.d/pgdg.list /tmp/pgdg.list \
-  && apt-get update \
-  && apt-get install --no-install-recommends -y ca-certificates \
-  && sed 's|http://apt.postgresql.org|https://apt.postgresql.org|' /tmp/pgdg.list > /etc/apt/sources.list.d/pgdg.list \
-  && rm /tmp/pgdg.list
-
-RUN apt-get update \
-  && apt-get install --no-install-recommends -y \
-    jq="${JQ_VERSION}" \
-    postgresql-18-postgis-3 \
-    postgresql-18-postgis-3-scripts \
-    sqitch="${SQITCH_VERSION}" \
+RUN apk add --no-cache jq perl perl-dbd-pg \
+  && apk add --no-cache --virtual .sqitch-build build-base perl-app-cpanminus perl-dev \
+  && cpanm --notest --quiet "App::Sqitch@${SQITCH_VERSION}" \
+  && apk del .sqitch-build \
+  && rm -rf /root/.cpanm \
   && mkdir -p /run/secrets \
   && echo "gizmosql"      > /run/secrets/postgres-role-service-gizmosql-username \
   && echo "grafana"       > /run/secrets/postgres-role-service-grafana-username \
