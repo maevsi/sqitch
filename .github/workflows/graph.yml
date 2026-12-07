@@ -23,7 +23,7 @@ jobs:
       contents: read
     services:
       postgres:
-        image: ghcr.io/maevsi/postgres:1.0.0
+        image: ghcr.io/maevsi/postgres:2.0.1@sha256:11bbcefc55a7312ec0a36e54e54e8add8cffdfdf2a3db05900eb9ad0186d4b14
         env:
           POSTGRES_DB: ci_database
           POSTGRES_PASSWORD: postgres
