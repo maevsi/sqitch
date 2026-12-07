@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 # check=skip=SecretsUsedInArgOrEnv
 
 ##############################
@@ -10,7 +10,7 @@ RUN apt-get update \
 
 
 ##############################
-FROM sqitch/sqitch:v1.6.1.4 AS prepare
+FROM sqitch/sqitch:v1.6.1.4@sha256:e0934eab9f7dd00c7467361e09970a553c10d971155e10ef2c3410242eb95dbc AS prepare
 
 # tini forwards stop signals to the whole process group, as `sh -c` in the entrypoint does not pass them on.
 COPY --from=tini /usr/bin/tini-static /usr/bin/tini
