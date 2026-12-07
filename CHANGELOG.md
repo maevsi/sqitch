@@ -1,3 +1,9 @@
+## [15.4.1](https://github.com/maevsi/sqitch/compare/15.4.0...15.4.1) (2026-12-07)
+
+### Bug Fixes
+
+* **deps:** update all non-major dependencies ([bd68f42](https://github.com/maevsi/sqitch/commit/bd68f42c94fa1c1465d4600825e855b3a07f445c))
+
 ## [15.4.0](https://github.com/maevsi/sqitch/compare/15.3.0...15.4.0) (2026-12-04)
 
 ### Features
