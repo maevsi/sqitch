@@ -2748,6 +2748,83 @@ COMMENT ON FUNCTION vibetype.jwt_update_guest_add(guest_id uuid) IS 'Adds a gues
 
 
 --
+-- Name: jwt_update_guest_remove(uuid); Type: FUNCTION; Schema: vibetype; Owner: ci
+--
+
+CREATE FUNCTION vibetype.jwt_update_guest_remove(guest_id uuid) RETURNS vibetype.jwt
+    LANGUAGE sql STRICT SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+  WITH
+  _current_time AS (
+    SELECT date_trunc('second', CURRENT_TIMESTAMP) AS now
+  ),
+  _expiry_duration AS (
+    SELECT COALESCE(current_setting('vibetype.jwt_expiry_duration', true), '1 day')::INTERVAL AS duration
+  ),
+  _claimed_jwt_id AS (
+    SELECT NULLIF(current_setting('jwt.claims.jti', true), '')::UUID AS id
+  ),
+  _existing_jwt_id AS (
+    SELECT
+      (SELECT jwt.id FROM vibetype_private.jwt WHERE jwt.id = claimed.id) AS id,
+      claimed.id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM vibetype_private.jwt WHERE jwt.id = claimed.id) AS is_ended
+    FROM _claimed_jwt_id claimed
+  ),
+  _jwt_claims AS (
+    SELECT
+      CASE
+        WHEN existing_jwt.id IS NOT NULL THEN vibetype.attendance_claim_array()
+        ELSE NULL
+      END AS attendance_claims,
+      CASE
+        WHEN existing_jwt.id IS NOT NULL THEN array_remove(vibetype.guest_claim_array(), jwt_update_guest_remove.guest_id)
+        ELSE NULL
+      END AS guest_claims,
+      COALESCE(
+        CASE WHEN NOT existing_jwt.is_ended THEN NULLIF(current_setting('jwt.claims.exp', true), '')::BIGINT END,
+        EXTRACT(EPOCH FROM (_current_time.now + _expiry_duration.duration))
+      ) AS expiration,
+      COALESCE(existing_jwt.id, gen_random_uuid()) AS token_id,
+      COALESCE(CASE WHEN NOT existing_jwt.is_ended THEN NULLIF(current_setting('jwt.claims.role', true), '') END, 'vibetype_anonymous') AS role,
+      CASE WHEN NOT existing_jwt.is_ended THEN vibetype.invoker_account_id() END AS account_id,
+      CASE WHEN NOT existing_jwt.is_ended THEN NULLIF(current_setting('jwt.claims.username', true), '') END AS username,
+      CASE WHEN NOT existing_jwt.is_ended THEN NULLIF(current_setting('jwt.claims.language', true), '')::vibetype.language END AS language
+    FROM _existing_jwt_id existing_jwt, _current_time, _expiry_duration
+  ),
+  _jwt_upsert AS (
+    INSERT INTO vibetype_private.jwt (id, token)
+    SELECT
+      token_id,
+      ROW(
+        attendance_claims,
+        expiration,
+        guest_claims,
+        token_id,
+        role,
+        account_id,
+        username,
+        language
+      )::vibetype.jwt
+    FROM _jwt_claims
+    ON CONFLICT (id) DO UPDATE
+    SET token = EXCLUDED.token
+    RETURNING token
+  )
+  SELECT token FROM _jwt_upsert;
+$$;
+
+
+ALTER FUNCTION vibetype.jwt_update_guest_remove(guest_id uuid) OWNER TO ci;
+
+--
+-- Name: FUNCTION jwt_update_guest_remove(guest_id uuid); Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON FUNCTION vibetype.jwt_update_guest_remove(guest_id uuid) IS 'Removes a guest claim from the current session.';
+
+
+--
 -- Name: language_iso_full_text_search(vibetype.language); Type: FUNCTION; Schema: vibetype; Owner: ci
 --
 
@@ -9688,6 +9765,15 @@ GRANT ALL ON FUNCTION vibetype.jwt_update_attendance_add(attendance_id uuid) TO 
 REVOKE ALL ON FUNCTION vibetype.jwt_update_guest_add(guest_id uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION vibetype.jwt_update_guest_add(guest_id uuid) TO vibetype_account;
 GRANT ALL ON FUNCTION vibetype.jwt_update_guest_add(guest_id uuid) TO vibetype_anonymous;
+
+
+--
+-- Name: FUNCTION jwt_update_guest_remove(guest_id uuid); Type: ACL; Schema: vibetype; Owner: ci
+--
+
+REVOKE ALL ON FUNCTION vibetype.jwt_update_guest_remove(guest_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION vibetype.jwt_update_guest_remove(guest_id uuid) TO vibetype_account;
+GRANT ALL ON FUNCTION vibetype.jwt_update_guest_remove(guest_id uuid) TO vibetype_anonymous;
 
 
 --
