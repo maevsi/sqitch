@@ -47,6 +47,7 @@ GRANT USAGE ON SCHEMA vibetype_test TO vibetype_anonymous, vibetype_account;
 \i scenario/database/events_invited.sql
 \i scenario/database/guest_claim_contact_link.sql
 \i scenario/database/index.sql
+\i scenario/database/report_notification.sql
 \i scenario/database/security_definer.sql
 \i scenario/database/upload_quota.sql
 \i scenario/database/upload_usage.sql
