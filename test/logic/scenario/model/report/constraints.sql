@@ -50,4 +50,29 @@ BEGIN
 END $$;
 ROLLBACK TO SAVEPOINT report_insert_reason_too_long;
 
+-- Test reporting the same element twice (should fail)
+SAVEPOINT report_insert_duplicate;
+DO $$
+DECLARE
+  accountA UUID;
+  accountB UUID;
+BEGIN
+  accountA := vibetype_test.account_registration_verified('a', 'a@example.com');
+  accountB := vibetype_test.account_registration_verified('b', 'b@example.com');
+  PERFORM vibetype_test.invoker_set(accountA);
+
+  INSERT INTO vibetype.report(created_by, target_account_id, reason)
+  VALUES (accountA, accountB, 'first');
+
+  BEGIN
+    INSERT INTO vibetype.report(created_by, target_account_id, reason)
+    VALUES (accountA, accountB, 'second');
+    RAISE EXCEPTION 'Test failed (report_insert_duplicate): second report on the same element accepted';
+  EXCEPTION
+    WHEN unique_violation THEN
+      NULL;
+  END;
+END $$;
+ROLLBACK TO SAVEPOINT report_insert_duplicate;
+
 ROLLBACK;
