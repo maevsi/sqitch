@@ -42,7 +42,8 @@ ENV POSTGRES_DB=ci_database
 ENV POSTGRES_PASSWORD_FILE=/run/secrets/postgres-password
 ENV POSTGRES_USER=ci
 
-ENV SQITCH_VERSION="1.6.1"
+# renovate: datasource=cpan depName=App::Sqitch
+ENV SQITCH_VERSION="v1.6.1"
 # sqitch fails with "Cannot determine local time zone" otherwise, as Alpine has no /etc/localtime.
 ENV TZ=UTC
 
