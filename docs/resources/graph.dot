@@ -1,5 +1,5 @@
 digraph SchemaCrawler_Diagram {
-	graph [bb="0,0,13797,5345.5",
+	graph [bb="0,0,13797,5586.2",
 		fontname=Helvetica,
 		label=<
       <table border="1" cellborder="0" cellspacing="0" color="#888888">
@@ -2317,7 +2317,7 @@ Timestamp when the favorite was created. Defaults to the current timestamp.</td>
 		lp="9200,2441.4",
 		pos="s,10426,2201.6 e,9012,2698.1 10411,2201.6 9794.9,2197.7 9439.8,1960.1 9038,2432.8 9002,2475.1 9062.7,2671.3 9021.6,2695.6",
 		style=solid];
-	guest_ebe0b1c7	[height=7.8125,
+	guest_ebe0b1c7	[height=8.4028,
 		label=<
       <table border="1" cellborder="0" cellspacing="0" color="#888888">
 	<tr>
@@ -2451,31 +2451,42 @@ Timestamp of when the guest was last updated.</td>
 		<td align='left'>@behavior -insert -update
 The id of the account which last updated the guest. `NULL` if the guest was updated by an anonymous user.</td>
 	</tr>
+	<tr>
+		<td port='invited_at_d7a5ef90.start' align='left'>invited_at</td>
+		<td align='left'> </td>
+		<td port='invited_at_d7a5ef90.end' align='left'>timestamptz</td>
+	</tr>
+	<tr>
+		<td align='left'></td>
+		<td align='left'> </td>
+		<td align='left'>@behavior -insert
+Timestamp of when the organizer marked the guest as invited, as the organizer passes invitations on from their own device and the platform cannot tell whether they did. `NULL` while the guest is not marked as invited. Only the event's organizer can set it.</td>
+	</tr>
       </table>
     >,
-		pos="10714,3676",
+		pos="10714,3655",
 		width=37.052];
 	guest_ebe0b1c7:"updated_by_7e991974.start":w -> account_9fd20e1c:"id_5a6fc27f.end":e	[arrowhead=teetee,
 		arrowtail=crowodot,
 		dir=both,
 		label=<guest_updated_by_fkey>,
-		lp="5434.5,3458.3",
-		pos="s,9388,3431.6 e,3062.2,3055.6 9368.8,3431.7 8890.4,3433.2 3725.1,3482.1 3405.5,3412 3254.1,3378.8 3179.9,3392.1 3088.2,3267 3062.5,\
+		lp="5434.5,3458.4",
+		pos="s,9388,3431.9 e,3062.2,3055.6 9368.8,3431.9 8890.4,3433.5 3725.1,3482.1 3405.5,3412 3254.1,3378.8 3179.9,3392.1 3088.2,3267 3062.5,\
 3231.8 3102.3,3081.9 3071.7,3058.6",
 		style=solid];
 	guest_ebe0b1c7:"contact_id_988be0b3.start":w -> contact_1eb5a80f:"id_b7ff66ec.end":e	[arrowhead=teetee,
 		arrowtail=crowtee,
 		dir=both,
 		label=<guest_contact_id_fkey>,
-		lp="9200,3940.3",
-		pos="s,9388,3856.6 e,8214,4337.1 9372.8,3856.7 8826.5,3865.2 8773.3,4331.6 8223.8,4337.1",
+		lp="9200,3940.5",
+		pos="s,9388,3856.9 e,8214,4337.1 9372.8,3857 8826.6,3865.5 8773.3,4331.6 8223.8,4337.1",
 		style=solid];
 	guest_ebe0b1c7:"event_id_a0c947f9.start":w -> event_ebc4f689:"id_8cd9e7b2.end":e	[arrowhead=teetee,
 		arrowtail=crowtee,
 		dir=both,
 		label=<guest_event_id_fkey>,
-		lp="9200,3821.5",
-		pos="s,9388,3814.1 e,9012,2698.1 9372.8,3813.9 9102,3804.4 9123.7,3540.3 9038,3272 9029,3243.7 9041.8,2772 9018.1,2705.8",
+		lp="9200,3821.7",
+		pos="s,9388,3814.4 e,9012,2698.1 9372.8,3814.1 9101.9,3804.7 9123.7,3540.3 9038,3272 9029,3243.7 9041.8,2772 9018.1,2705.8",
 		style=solid];
 	report_ae4ad923	[height=4.8611,
 		label=<
@@ -2709,15 +2720,15 @@ Who last changed this entry. This may be empty if done without signing in.</td>
 		arrowtail=crowodot,
 		dir=both,
 		label=<attendance_contact_id_fkey>,
-		lp="10714,4305.5",
-		pos="s,12271,3942.1 e,8214,4337.1 12252,3942.3 12168,3944 12140,3956.6 12048,3966 10348,4139.2 9927.4,4336.4 8223.7,4337.1",
+		lp="10714,4306.3",
+		pos="s,12271,3942.1 e,8214,4337.1 12252,3942.3 12168,3944.1 12140,3957.4 12048,3967 10348,4143.7 9927.4,4336.4 8223.7,4337.1",
 		style=solid];
 	attendance_571666d8:"guest_id_376cc90a.start":w -> guest_ebe0b1c7:"id_90359434.end":e	[arrowhead=teetee,
 		arrowtail=teetee,
 		dir=both,
 		label=<attendance_guest_id_fkey>,
 		lp="12155,3908.2",
-		pos="s,12271,3899.6 e,12040,3899.1 12261,3899.6 12170,3899.6 12141,3899.2 12050,3899.1",
+		pos="s,12271,3899.6 e,12040,3899.4 12261,3899.6 12170,3899.6 12141,3899.4 12050,3899.4",
 		style=solid];
 	email_3708fbc7	[height=6.0417,
 		label=<
@@ -3547,4 +3558,58 @@ Reference to the uploaded file.</td>
     >,
 		pos="13030,5213",
 		width=7.7986];
+	rate_limit_c10683c7	[height=3.0903,
+		label=<
+      <table border="1" cellborder="0" cellspacing="0" color="#888888">
+	<tr>
+		<td colspan='2' bgcolor='#F2C2D6' align='left'><b><i>vibetype_private.rate_limit</i></b></td>
+		<td bgcolor='#F2C2D6' align='right'>[table]</td>
+	</tr>
+	<tr>
+		<td colspan='3' align='left'>Attempts per action and key, e.g. failed sign-ins per account or password reset requests per email address, that rate limit further attempts.</td>
+	</tr>
+	<tr>
+		<td port='action_af9734f.start' align='left'><b><i>action</i></b></td>
+		<td align='left'> </td>
+		<td port='action_af9734f.end' align='left'>text not null</td>
+	</tr>
+	<tr>
+		<td align='left'></td>
+		<td align='left'> </td>
+		<td align='left'>The rate limited action, e.g. `jwt_create`.</td>
+	</tr>
+	<tr>
+		<td port='key_5fcb9378.start' align='left'><b><i>key</i></b></td>
+		<td align='left'> </td>
+		<td port='key_5fcb9378.end' align='left'>text not null</td>
+	</tr>
+	<tr>
+		<td align='left'></td>
+		<td align='left'> </td>
+		<td align='left'>The subject of the limit, e.g. an account's id, or for an identifier the hex-encoded SHA-256 hash of its lowercased form.</td>
+	</tr>
+	<tr>
+		<td port='count_65714628.start' align='left'>count</td>
+		<td align='left'> </td>
+		<td port='count_65714628.end' align='left'>int4 not null</td>
+	</tr>
+	<tr>
+		<td align='left'></td>
+		<td align='left'> </td>
+		<td align='left'>The number of counted attempts since the counter was last cleared.</td>
+	</tr>
+	<tr>
+		<td port='last_at_5cfbc395.start' align='left'>last_at</td>
+		<td align='left'> </td>
+		<td port='last_at_5cfbc395.end' align='left'>timestamptz not null</td>
+	</tr>
+	<tr>
+		<td align='left'></td>
+		<td align='left'> </td>
+		<td align='left'>The timestamp of the latest counted attempt.</td>
+	</tr>
+      </table>
+    >,
+		pos="13030,5475",
+		width=14.778];
 }
