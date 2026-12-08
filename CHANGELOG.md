@@ -1,3 +1,9 @@
+## [15.5.0](https://github.com/maevsi/sqitch/compare/15.4.2...15.5.0) (2026-12-08)
+
+### Features
+
+* **guest:** let organizers mark guests as invited ([#479](https://github.com/maevsi/sqitch/issues/479)) ([b28c461](https://github.com/maevsi/sqitch/commit/b28c4616de33eee48ffcd02424c906334bfb745a))
+
 ## [15.4.2](https://github.com/maevsi/sqitch/compare/15.4.1...15.4.2) (2026-12-08)
 
 ### Bug Fixes
