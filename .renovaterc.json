@@ -1,4 +1,14 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "customManagers": [
+    {
+      "customType": "regex",
+      "datasourceTemplate": "cpan",
+      "managerFilePatterns": ["/^Dockerfile$/"],
+      "matchStrings": [
+        "#\\s+renovate:\\s+datasource=cpan\\s+depName=(?<depName>\\S+)\\s+ENV\\s+\\S+_VERSION=\"(?<currentValue>[^\"]+)\""
+      ]
+    }
+  ],
   "extends": ["github>dargmuesli/renovate-config#1.6.3"]
 }
