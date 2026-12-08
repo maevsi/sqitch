@@ -1,3 +1,9 @@
+## [15.4.2](https://github.com/maevsi/sqitch/compare/15.4.1...15.4.2) (2026-12-08)
+
+### Bug Fixes
+
+* **report:** reject duplicate reports on the same element ([#478](https://github.com/maevsi/sqitch/issues/478)) ([90f8f32](https://github.com/maevsi/sqitch/commit/90f8f3299772b92ea78da31c6cb053ec648e142b))
+
 ## [15.4.1](https://github.com/maevsi/sqitch/compare/15.4.0...15.4.1) (2026-12-07)
 
 ### Bug Fixes
