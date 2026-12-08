@@ -6871,7 +6871,7 @@ ALTER TABLE ONLY vibetype.profile_picture
 --
 
 ALTER TABLE ONLY vibetype.report
-    ADD CONSTRAINT report_created_by_target_account_id_target_event_id_target__key UNIQUE (created_by, target_account_id, target_event_id, target_upload_id);
+    ADD CONSTRAINT report_created_by_target_account_id_target_event_id_target__key UNIQUE NULLS NOT DISTINCT (created_by, target_account_id, target_event_id, target_upload_id);
 
 
 --
