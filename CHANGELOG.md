@@ -1,3 +1,9 @@
+## [15.6.0](https://github.com/maevsi/sqitch/compare/15.5.0...15.6.0) (2026-12-08)
+
+### Features
+
+* **jwt:** add guest claim removal ([#481](https://github.com/maevsi/sqitch/issues/481)) ([125b102](https://github.com/maevsi/sqitch/commit/125b102b1e1cb295924a0d298fe5392108e53fa0))
+
 ## [15.5.0](https://github.com/maevsi/sqitch/compare/15.4.2...15.5.0) (2026-12-08)
 
 ### Features
