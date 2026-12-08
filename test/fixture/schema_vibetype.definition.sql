@@ -1432,6 +1432,7 @@ CREATE TABLE vibetype.guest (
     created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at timestamp with time zone,
     updated_by uuid,
+    invited_at timestamp with time zone,
     CONSTRAINT guest_companion_count_check CHECK ((companion_count >= 0)),
     CONSTRAINT guest_companion_count_requested_check CHECK ((companion_count_requested > 0)),
     CONSTRAINT guest_feedback_reason_check CHECK (((char_length(feedback_reason) > 0) AND (char_length(feedback_reason) <= 1000)))
@@ -1526,6 +1527,14 @@ Timestamp of when the guest was last updated.';
 
 COMMENT ON COLUMN vibetype.guest.updated_by IS '@behavior -insert -update
 The id of the account which last updated the guest. `NULL` if the guest was updated by an anonymous user.';
+
+
+--
+-- Name: COLUMN guest.invited_at; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON COLUMN vibetype.guest.invited_at IS '@behavior -insert
+Timestamp of when the organizer marked the guest as invited, as the organizer passes invitations on from their own device and the platform cannot tell whether they did. `NULL` while the guest is not marked as invited. Only the event''s organizer can set it.';
 
 
 --
@@ -3097,6 +3106,10 @@ BEGIN
     RAISE 'Only the organizer is allowed to alter the feedback override!' USING ERRCODE = 'insufficient_privilege';
   END IF;
 
+  IF NEW.invited_at IS DISTINCT FROM OLD.invited_at AND NOT _is_organizer THEN
+    RAISE 'Only the organizer is allowed to mark the guest as invited!' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+
   -- The organizer rejects a request by clearing it, anything else about a request is up to the guest.
   IF
     NEW.companion_count_requested IS DISTINCT FROM OLD.companion_count_requested
@@ -3157,7 +3170,7 @@ ALTER FUNCTION vibetype.trigger_guest_update() OWNER TO ci;
 -- Name: FUNCTION trigger_guest_update(); Type: COMMENT; Schema: vibetype; Owner: ci
 --
 
-COMMENT ON FUNCTION vibetype.trigger_guest_update() IS 'Checks if the caller has permissions to alter the desired columns: the guest sets the feedback and its reason, requests companions and lowers them, the organizer sets the feedback override and approves companions up to the request.';
+COMMENT ON FUNCTION vibetype.trigger_guest_update() IS 'Checks if the caller has permissions to alter the desired columns: the guest sets the feedback and its reason, requests companions and lowers them, the organizer sets the feedback override, marks the guest as invited and approves companions up to the request.';
 
 
 --
@@ -9343,6 +9356,13 @@ GRANT INSERT(updated_at) ON TABLE vibetype.guest TO vibetype_account;
 --
 
 GRANT INSERT(updated_by) ON TABLE vibetype.guest TO vibetype_account;
+
+
+--
+-- Name: COLUMN guest.invited_at; Type: ACL; Schema: vibetype; Owner: ci
+--
+
+GRANT UPDATE(invited_at) ON TABLE vibetype.guest TO vibetype_account;
 
 
 --
