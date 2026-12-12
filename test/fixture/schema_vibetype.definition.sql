@@ -1560,6 +1560,54 @@ COMMENT ON FUNCTION vibetype.create_guests(event_id uuid, contact_ids uuid[]) IS
 
 
 --
+-- Name: event_urls_distinct(text[]); Type: FUNCTION; Schema: vibetype; Owner: ci
+--
+
+CREATE FUNCTION vibetype.event_urls_distinct(_urls text[]) RETURNS boolean
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+    AS $$
+  SELECT (SELECT count(DISTINCT u) FROM unnest(_urls) AS u) = cardinality(_urls);
+$$;
+
+
+ALTER FUNCTION vibetype.event_urls_distinct(_urls text[]) OWNER TO ci;
+
+--
+-- Name: FUNCTION event_urls_distinct(_urls text[]); Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON FUNCTION vibetype.event_urls_distinct(_urls text[]) IS '@behavior -*
+Returns whether the elements of an event''s urls are all different.';
+
+
+--
+-- Name: event_urls_valid(text[]); Type: FUNCTION; Schema: vibetype; Owner: ci
+--
+
+CREATE FUNCTION vibetype.event_urls_valid(_urls text[]) RETURNS boolean
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+    AS $_$
+  SELECT NOT EXISTS (
+    SELECT 1
+    FROM unnest(_urls) AS u
+    WHERE u IS NULL
+      OR char_length(u) > 2000
+      OR u !~ '^https://[^[:space:]]+$'
+  );
+$_$;
+
+
+ALTER FUNCTION vibetype.event_urls_valid(_urls text[]) OWNER TO ci;
+
+--
+-- Name: FUNCTION event_urls_valid(_urls text[]); Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON FUNCTION vibetype.event_urls_valid(_urls text[]) IS '@behavior -*
+Returns whether every element of an event''s urls is an https URL of at most 2,000 characters, the same rule as the url column.';
+
+
+--
 -- Name: event; Type: TABLE; Schema: vibetype; Owner: ci
 --
 
@@ -1587,12 +1635,16 @@ CREATE TABLE vibetype.event (
     guest_count integer DEFAULT 0 NOT NULL,
     guest_count_accepted integer DEFAULT 0 NOT NULL,
     effective_end timestamp with time zone GENERATED ALWAYS AS (COALESCE("end", start)) STORED,
+    urls text[] DEFAULT '{}'::text[] NOT NULL,
     CONSTRAINT event_description_check CHECK (((char_length(description) > 0) AND (char_length(description) <= 10000))),
     CONSTRAINT event_guest_count_maximum_check CHECK ((guest_count_maximum > 0)),
     CONSTRAINT event_invitation_text_check CHECK ((((char_length(invitation_text) >= 1) AND (char_length(invitation_text) <= 1000)) AND (invitation_text !~ '\{(?!(event|link|name|organizer|start)\})'::text))),
     CONSTRAINT event_name_check CHECK (((char_length(name) > 0) AND (char_length(name) <= 100))),
     CONSTRAINT event_slug_check CHECK (((char_length(slug) <= 100) AND (slug ~ '^[-A-Za-z0-9]+$'::text))),
-    CONSTRAINT event_url_check CHECK (((char_length(url) <= 2000) AND (url ~ '^https://[^[:space:]]+$'::text)))
+    CONSTRAINT event_url_check CHECK (((char_length(url) <= 2000) AND (url ~ '^https://[^[:space:]]+$'::text))),
+    CONSTRAINT event_urls_cardinality_check CHECK ((cardinality(urls) <= 50)),
+    CONSTRAINT event_urls_distinct_check CHECK (vibetype.event_urls_distinct(urls)),
+    CONSTRAINT event_urls_valid_check CHECK (vibetype.event_urls_valid(urls))
 );
 
 
@@ -1764,6 +1816,34 @@ The number of seats taken by guests whose effective feedback is accepted, the or
 
 COMMENT ON COLUMN vibetype.event.effective_end IS '@behavior -*
 The event''s end date and time, falling back to its start when no explicit end is set.';
+
+
+--
+-- Name: COLUMN event.urls; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON COLUMN vibetype.event.urls IS 'The event''s public pages, including the url. Holds at most 50 distinct entries, each starting with "https://" and not exceeding 2,000 characters.';
+
+
+--
+-- Name: CONSTRAINT event_urls_cardinality_check ON event; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON CONSTRAINT event_urls_cardinality_check ON vibetype.event IS 'Limits the number of URLs of an event to 50.';
+
+
+--
+-- Name: CONSTRAINT event_urls_distinct_check ON event; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON CONSTRAINT event_urls_distinct_check ON vibetype.event IS 'Ensures that an event does not list the same URL twice.';
+
+
+--
+-- Name: CONSTRAINT event_urls_valid_check ON event; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON CONSTRAINT event_urls_valid_check ON vibetype.event IS 'Ensures that every URL of an event starts with "https://" and does not exceed 2,000 characters.';
 
 
 --
@@ -9451,6 +9531,22 @@ GRANT ALL ON FUNCTION vibetype.create_guests(event_id uuid, contact_ids uuid[]) 
 
 
 --
+-- Name: FUNCTION event_urls_distinct(_urls text[]); Type: ACL; Schema: vibetype; Owner: ci
+--
+
+REVOKE ALL ON FUNCTION vibetype.event_urls_distinct(_urls text[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION vibetype.event_urls_distinct(_urls text[]) TO vibetype_account;
+
+
+--
+-- Name: FUNCTION event_urls_valid(_urls text[]); Type: ACL; Schema: vibetype; Owner: ci
+--
+
+REVOKE ALL ON FUNCTION vibetype.event_urls_valid(_urls text[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION vibetype.event_urls_valid(_urls text[]) TO vibetype_account;
+
+
+--
 -- Name: TABLE event; Type: ACL; Schema: vibetype; Owner: ci
 --
 
@@ -9597,6 +9693,13 @@ GRANT INSERT(created_at),UPDATE(created_at) ON TABLE vibetype.event TO vibetype_
 --
 
 GRANT INSERT(created_by),UPDATE(created_by) ON TABLE vibetype.event TO vibetype_account;
+
+
+--
+-- Name: COLUMN event.urls; Type: ACL; Schema: vibetype; Owner: ci
+--
+
+GRANT INSERT(urls),UPDATE(urls) ON TABLE vibetype.event TO vibetype_account;
 
 
 --
