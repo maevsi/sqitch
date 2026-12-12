@@ -7,7 +7,7 @@ on:
 
 env:
   # renovate: datasource=deb distro=ubuntu depName=jq suite=resolute
-  APT_JQ: 1.8.1-4ubuntu2.1
+  APT_JQ: 1.8.1-4ubuntu2.2
   # renovate: datasource=deb distro=ubuntu depName=sqitch suite=resolute
   APT_SQITCH: 1.6.1-1
 
