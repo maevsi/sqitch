@@ -91,6 +91,7 @@ RUN apk add --no-cache \
   && echo "postgres"      > /run/secrets/postgres-password \
   && echo "postgraphile"  > /run/secrets/postgres-role-service-postgraphile-username \
   && echo "reccoom"       > /run/secrets/postgres-role-service-reccoom-username \
+  && echo "savenicht"     > /run/secrets/postgres-role-service-savenicht-username \
   && echo "vibetype"      > /run/secrets/postgres-role-service-vibetype-username \
   && echo "zammad"        > /run/secrets/postgres-role-service-zammad-username \
   && echo "placeholder" | tee \
@@ -98,6 +99,7 @@ RUN apk add --no-cache \
     /run/secrets/postgres-role-service-grafana-password \
     /run/secrets/postgres-role-service-postgraphile-password \
     /run/secrets/postgres-role-service-reccoom-password \
+    /run/secrets/postgres-role-service-savenicht-password \
     /run/secrets/postgres-role-service-vibetype-password \
     /run/secrets/postgres-role-service-zammad-password \
     /dev/null
