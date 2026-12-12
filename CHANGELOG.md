@@ -1,3 +1,9 @@
+## [15.6.1](https://github.com/maevsi/sqitch/compare/15.6.0...15.6.1) (2026-12-12)
+
+### Bug Fixes
+
+* **deps:** update dependency jq to v1.8.1-4ubuntu2.2 ([#487](https://github.com/maevsi/sqitch/issues/487)) ([215500f](https://github.com/maevsi/sqitch/commit/215500ff365f4fdb9bf127732194b05064048416))
+
 ## [15.6.0](https://github.com/maevsi/sqitch/compare/15.5.0...15.6.0) (2026-12-08)
 
 ### Features
