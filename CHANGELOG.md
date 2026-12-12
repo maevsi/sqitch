@@ -1,3 +1,9 @@
+## [15.7.0](https://github.com/maevsi/sqitch/compare/15.6.1...15.7.0) (2026-12-12)
+
+### Features
+
+* **email:** keep one status per address regardless of case ([#488](https://github.com/maevsi/sqitch/issues/488)) ([7822270](https://github.com/maevsi/sqitch/commit/7822270e8cae9ef6f6309a75d99896ed6ff8acd3))
+
 ## [15.6.1](https://github.com/maevsi/sqitch/compare/15.6.0...15.6.1) (2026-12-12)
 
 ### Bug Fixes
