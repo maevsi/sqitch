@@ -17,6 +17,7 @@ This is a PostgreSQL migration project using [Sqitch](https://sqitch.org/) for s
 - Prefer CRUD behavior and constraints over custom functions, to keep the schema simple and maintainable
 - The `vibetype.jwt` composite type defines JWT payload fields; PostGraphile uses it for JWT signing
 - A new `vibetype.jwt` attribute breaks every positional `ROW(...)::vibetype.jwt` cast, so the migration adding it must replace each function that builds a token
+- An event follows an RFC 5545 VEVENT: `start`, `"end"` and `time_zone` are its DTSTART, DTEND and TZID, and `recurrence_rule`, `recurrence_dates` and `recurrence_exception_dates` its RRULE, RDATE and EXDATE; PostgreSQL cannot expand a rule, so whoever writes the event also materializes its instances into `vibetype.event_occurrence`, keyed by their RECURRENCE-ID (`recurrence_id`)
 - Error codes consist of 5 capitalized letters starting with a `VT` prefix: e.g. `VTPLL` for "password length low"
 
 ## Security
