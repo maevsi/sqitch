@@ -32,6 +32,8 @@ This is a PostgreSQL migration project using [Sqitch](https://sqitch.org/) for s
 - Grant `INSERT` only on the columns a client may set when the others are set by a service or a trigger; `@behavior -insert` doesn't protect them either
 - Hide a function from GraphQL with `@behavior -*`; the v4 `@omit` tag has no effect
 - Never let the PostGraphile connection role inherit a service role, as requests without a token run as the connection role
+- A service role reads its name and password from `/run/secrets/postgres-role-service-<service>-{username,password}`, so a new one needs these secrets in `Dockerfile`, `src/sqitch`, `.github/smoke-test.sh` and the role loops of the `benchmark` and `graph` workflows
+- The `savenicht` service role only gets `USAGE` and `CREATE` on its own `savenicht` schema, whose tables its migrations (Alembic) own, so reverts revoke privileges instead of dropping these objects
 - Hash passwords with `gen_salt('bf', 10)`, which `jwt_create` also expects when it decides whether to replace a hash on sign-in, and end the account's other sessions in `vibetype_private.jwt` whenever its password changes
 - Rate limit repeated attempts with the helpers `vibetype_private.rate_limit_assert`, `rate_limit_hit` and `rate_limit_clear`, which count per action and key in `vibetype_private.rate_limit`; a limited attempt raises `VTRLE` before anything else happens
 - `jwt_create` limits sign-ins per account id or, for unknown identifiers, a hash (`rate_limit_key`), and `account_password_reset_request` limits requests per email address, so known and unknown identifiers behave alike

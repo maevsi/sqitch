@@ -125,3 +125,5 @@ function_jwt_update_guest_remove [privilege_execute_revoke function_attendance_c
 table_email_address_unique [table_email] 2026-12-12T00:00:00Z Jonas Thelemann <e-mail+vibetype/sqitch@jonas-thelemann.de> # Keep one deliverability status per email address regardless of case.
 account_registration_replace_expired [account_email_address_case_insensitive] 2026-12-13T00:00:00Z Jonas Thelemann <e-mail+vibetype/sqitch@jonas-thelemann.de> # Let a registration replace an unverified account whose verification expired.
 account_unverified_hidden [table_account_public_policy table_account_private function_account_block_ids] 2026-12-13T00:00:00Z Jonas Thelemann <e-mail+vibetype/sqitch@jonas-thelemann.de> # Hide accounts with an unverified email address.
+role_savenicht 2026-12-12T03:01:45Z Minh Dang Hoang <hminhdang05@gmail.com> # Add role savenicht.
+schema_savenicht [role_savenicht] 2026-12-12T03:01:45Z Minh Dang Hoang <hminhdang05@gmail.com> # Add schema savenicht for the savenicht service role.

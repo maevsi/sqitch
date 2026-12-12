@@ -88,6 +88,8 @@ docker_sudo run --rm --network host \
     --mount "type=bind,src=$SECRETS/postgres-role-service-postgraphile-username,dst=/run/secrets/postgres-role-service-postgraphile-username" \
     --mount "type=bind,src=$SECRETS/postgres-role-service-reccoom-password,dst=/run/secrets/postgres-role-service-reccoom-password" \
     --mount "type=bind,src=$SECRETS/postgres-role-service-reccoom-username,dst=/run/secrets/postgres-role-service-reccoom-username" \
+    --mount "type=bind,src=$SECRETS/postgres-role-service-savenicht-password,dst=/run/secrets/postgres-role-service-savenicht-password" \
+    --mount "type=bind,src=$SECRETS/postgres-role-service-savenicht-username,dst=/run/secrets/postgres-role-service-savenicht-username" \
     --mount "type=bind,src=$SECRETS/postgres-role-service-vibetype-password,dst=/run/secrets/postgres-role-service-vibetype-password" \
     --mount "type=bind,src=$SECRETS/postgres-role-service-vibetype-username,dst=/run/secrets/postgres-role-service-vibetype-username" \
     --mount "type=bind,src=$SECRETS/postgres-role-service-zammad-password,dst=/run/secrets/postgres-role-service-zammad-password" \
