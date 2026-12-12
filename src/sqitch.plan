@@ -122,7 +122,7 @@ table_achievement_early_bird [table_achievement function_invoker_account_id role
 table_report_unique_target [table_report] 2026-12-08T00:00:00Z Jonas Thelemann <e-mail+vibetype/sqitch@jonas-thelemann.de> # Keep users from reporting the same element more than once.
 guest_invited_at [table_guest_policy] 2026-12-08T00:00:00Z Jonas Thelemann <e-mail+vibetype/sqitch@jonas-thelemann.de> # Let organizers mark guests as invited.
 function_jwt_update_guest_remove [privilege_execute_revoke function_attendance_claim_array function_guest_claim_array function_invoker_account_id table_jwt type_jwt role_account role_anonymous] 2026-12-08T00:00:00Z Jonas Thelemann <e-mail+vibetype/sqitch@jonas-thelemann.de> # Add a function that removes a guest from the current session.
-role_savenicht [schema_private] 2026-11-24T00:00:00Z Jonas Thelemann <e-mail+vibetype/sqitch@jonas-thelemann.de> # Add role savenicht.
+role_savenicht 2026-11-24T00:00:00Z Jonas Thelemann <e-mail+vibetype/sqitch@jonas-thelemann.de> # Add role savenicht.
 schema_savenicht [role_savenicht] 2026-12-05T00:00:00Z Minh Dang Hoang <hminhdang05@gmail.com> # Add schema savenicht for the savenicht service role.
 table_event_urls [table_event schema_private role_account] 2026-12-05T13:35:09Z Minh Dang Hoang <hminhdang05@gmail.com> # Add urls, a list of all public pages of an event, with rules that mirror the url column.
 table_event_occurrence [schema_public table_event] 2026-12-05T13:35:09Z Minh Dang Hoang <hminhdang05@gmail.com> # Add event_occurrence, the dates of an event, backfilled from its start and end.

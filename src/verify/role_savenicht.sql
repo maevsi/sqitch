@@ -9,7 +9,6 @@ BEGIN
   ASSERT (SELECT rolcanlogin AND NOT rolinherit
           FROM pg_catalog.pg_roles
           WHERE rolname = current_setting('role.service_savenicht_username'));
-  ASSERT (SELECT pg_catalog.has_schema_privilege(current_setting('role.service_savenicht_username'), 'vibetype_private', 'USAGE'));
 END $$;
 
 ROLLBACK;

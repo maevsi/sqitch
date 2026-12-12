@@ -1560,30 +1560,31 @@ COMMENT ON FUNCTION vibetype.create_guests(event_id uuid, contact_ids uuid[]) IS
 
 
 --
--- Name: event_urls_distinct(text[]); Type: FUNCTION; Schema: vibetype_private; Owner: ci
+-- Name: event_urls_distinct(text[]); Type: FUNCTION; Schema: vibetype; Owner: ci
 --
 
-CREATE FUNCTION vibetype_private.event_urls_distinct(_urls text[]) RETURNS boolean
+CREATE FUNCTION vibetype.event_urls_distinct(_urls text[]) RETURNS boolean
     LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
     AS $$
   SELECT (SELECT count(DISTINCT u) FROM unnest(_urls) AS u) = cardinality(_urls);
 $$;
 
 
-ALTER FUNCTION vibetype_private.event_urls_distinct(_urls text[]) OWNER TO ci;
+ALTER FUNCTION vibetype.event_urls_distinct(_urls text[]) OWNER TO ci;
 
 --
--- Name: FUNCTION event_urls_distinct(_urls text[]); Type: COMMENT; Schema: vibetype_private; Owner: ci
+-- Name: FUNCTION event_urls_distinct(_urls text[]); Type: COMMENT; Schema: vibetype; Owner: ci
 --
 
-COMMENT ON FUNCTION vibetype_private.event_urls_distinct(_urls text[]) IS 'Returns whether the elements of an event''s urls are all different.';
+COMMENT ON FUNCTION vibetype.event_urls_distinct(_urls text[]) IS '@behavior -*
+Returns whether the elements of an event''s urls are all different.';
 
 
 --
--- Name: event_urls_valid(text[]); Type: FUNCTION; Schema: vibetype_private; Owner: ci
+-- Name: event_urls_valid(text[]); Type: FUNCTION; Schema: vibetype; Owner: ci
 --
 
-CREATE FUNCTION vibetype_private.event_urls_valid(_urls text[]) RETURNS boolean
+CREATE FUNCTION vibetype.event_urls_valid(_urls text[]) RETURNS boolean
     LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
     AS $_$
   SELECT NOT EXISTS (
@@ -1596,13 +1597,14 @@ CREATE FUNCTION vibetype_private.event_urls_valid(_urls text[]) RETURNS boolean
 $_$;
 
 
-ALTER FUNCTION vibetype_private.event_urls_valid(_urls text[]) OWNER TO ci;
+ALTER FUNCTION vibetype.event_urls_valid(_urls text[]) OWNER TO ci;
 
 --
--- Name: FUNCTION event_urls_valid(_urls text[]); Type: COMMENT; Schema: vibetype_private; Owner: ci
+-- Name: FUNCTION event_urls_valid(_urls text[]); Type: COMMENT; Schema: vibetype; Owner: ci
 --
 
-COMMENT ON FUNCTION vibetype_private.event_urls_valid(_urls text[]) IS 'Returns whether every element of an event''s urls is an https URL of at most 2,000 characters, the same rule as the url column.';
+COMMENT ON FUNCTION vibetype.event_urls_valid(_urls text[]) IS '@behavior -*
+Returns whether every element of an event''s urls is an https URL of at most 2,000 characters, the same rule as the url column.';
 
 
 --
@@ -1641,8 +1643,8 @@ CREATE TABLE vibetype.event (
     CONSTRAINT event_slug_check CHECK (((char_length(slug) <= 100) AND (slug ~ '^[-A-Za-z0-9]+$'::text))),
     CONSTRAINT event_url_check CHECK (((char_length(url) <= 2000) AND (url ~ '^https://[^[:space:]]+$'::text))),
     CONSTRAINT event_urls_cardinality_check CHECK ((cardinality(urls) <= 50)),
-    CONSTRAINT event_urls_distinct_check CHECK (vibetype_private.event_urls_distinct(urls)),
-    CONSTRAINT event_urls_valid_check CHECK (vibetype_private.event_urls_valid(urls))
+    CONSTRAINT event_urls_distinct_check CHECK (vibetype.event_urls_distinct(urls)),
+    CONSTRAINT event_urls_valid_check CHECK (vibetype.event_urls_valid(urls))
 );
 
 
@@ -9321,7 +9323,6 @@ GRANT USAGE ON SCHEMA vibetype TO vibetype;
 
 GRANT USAGE ON SCHEMA vibetype_private TO grafana;
 GRANT USAGE ON SCHEMA vibetype_private TO vibetype;
-GRANT USAGE ON SCHEMA vibetype_private TO savenicht;
 
 
 --
@@ -9685,19 +9686,19 @@ GRANT ALL ON FUNCTION vibetype.create_guests(event_id uuid, contact_ids uuid[]) 
 
 
 --
--- Name: FUNCTION event_urls_distinct(_urls text[]); Type: ACL; Schema: vibetype_private; Owner: ci
+-- Name: FUNCTION event_urls_distinct(_urls text[]); Type: ACL; Schema: vibetype; Owner: ci
 --
 
-REVOKE ALL ON FUNCTION vibetype_private.event_urls_distinct(_urls text[]) FROM PUBLIC;
-GRANT ALL ON FUNCTION vibetype_private.event_urls_distinct(_urls text[]) TO vibetype_account;
+REVOKE ALL ON FUNCTION vibetype.event_urls_distinct(_urls text[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION vibetype.event_urls_distinct(_urls text[]) TO vibetype_account;
 
 
 --
--- Name: FUNCTION event_urls_valid(_urls text[]); Type: ACL; Schema: vibetype_private; Owner: ci
+-- Name: FUNCTION event_urls_valid(_urls text[]); Type: ACL; Schema: vibetype; Owner: ci
 --
 
-REVOKE ALL ON FUNCTION vibetype_private.event_urls_valid(_urls text[]) FROM PUBLIC;
-GRANT ALL ON FUNCTION vibetype_private.event_urls_valid(_urls text[]) TO vibetype_account;
+REVOKE ALL ON FUNCTION vibetype.event_urls_valid(_urls text[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION vibetype.event_urls_valid(_urls text[]) TO vibetype_account;
 
 
 --

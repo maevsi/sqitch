@@ -18,12 +18,6 @@ BEGIN
   END IF;
 END $$;
 
--- The extraction tables in this schema are owned by Alembic, so the schema is not created here in a
--- deployed database; creating it conditionally keeps the role self-sufficient and the migration idempotent.
-CREATE SCHEMA IF NOT EXISTS vibetype_private;
-
-GRANT USAGE ON SCHEMA vibetype_private TO :"role_service_savenicht_username";
-
 COMMENT ON ROLE :"role_service_savenicht_username" IS 'Service role for the savenicht extraction worker.';
 
 COMMIT;

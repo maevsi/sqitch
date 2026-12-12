@@ -1,7 +1,8 @@
 BEGIN;
 
 -- CHECK constraints cannot inspect array elements, so the rules for `urls` live in IMMUTABLE helpers.
-CREATE FUNCTION vibetype_private.event_urls_valid(_urls TEXT[]) RETURNS BOOLEAN
+-- They live in the vibetype schema so vibetype_account can call them with a plain EXECUTE grant; @behavior -* keeps them out of the GraphQL schema.
+CREATE FUNCTION vibetype.event_urls_valid(_urls TEXT[]) RETURNS BOOLEAN
     LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
     AS $$
   SELECT NOT EXISTS (
@@ -13,24 +14,24 @@ CREATE FUNCTION vibetype_private.event_urls_valid(_urls TEXT[]) RETURNS BOOLEAN
   );
 $$;
 
-COMMENT ON FUNCTION vibetype_private.event_urls_valid(TEXT[]) IS 'Returns whether every element of an event''s urls is an https URL of at most 2,000 characters, the same rule as the url column.';
+COMMENT ON FUNCTION vibetype.event_urls_valid(TEXT[]) IS E'@behavior -*\nReturns whether every element of an event''s urls is an https URL of at most 2,000 characters, the same rule as the url column.';
 
-CREATE FUNCTION vibetype_private.event_urls_distinct(_urls TEXT[]) RETURNS BOOLEAN
+CREATE FUNCTION vibetype.event_urls_distinct(_urls TEXT[]) RETURNS BOOLEAN
     LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
     AS $$
   SELECT (SELECT count(DISTINCT u) FROM unnest(_urls) AS u) = cardinality(_urls);
 $$;
 
-COMMENT ON FUNCTION vibetype_private.event_urls_distinct(TEXT[]) IS 'Returns whether the elements of an event''s urls are all different.';
+COMMENT ON FUNCTION vibetype.event_urls_distinct(TEXT[]) IS E'@behavior -*\nReturns whether the elements of an event''s urls are all different.';
 
-GRANT EXECUTE ON FUNCTION vibetype_private.event_urls_valid(TEXT[]), vibetype_private.event_urls_distinct(TEXT[]) TO vibetype_account;
+GRANT EXECUTE ON FUNCTION vibetype.event_urls_valid(TEXT[]), vibetype.event_urls_distinct(TEXT[]) TO vibetype_account;
 
 -- `url` stays the primary link. `urls` lists every public page of the event, `url` included.
 ALTER TABLE vibetype.event
   ADD COLUMN urls TEXT[] NOT NULL DEFAULT '{}',
   ADD CONSTRAINT event_urls_cardinality_check CHECK (cardinality(urls) <= 50),
-  ADD CONSTRAINT event_urls_valid_check CHECK (vibetype_private.event_urls_valid(urls)),
-  ADD CONSTRAINT event_urls_distinct_check CHECK (vibetype_private.event_urls_distinct(urls));
+  ADD CONSTRAINT event_urls_valid_check CHECK (vibetype.event_urls_valid(urls)),
+  ADD CONSTRAINT event_urls_distinct_check CHECK (vibetype.event_urls_distinct(urls));
 
 COMMENT ON COLUMN vibetype.event.urls IS 'The event''s public pages, including the url. Holds at most 50 distinct entries, each starting with "https://" and not exceeding 2,000 characters.';
 COMMENT ON CONSTRAINT event_urls_cardinality_check ON vibetype.event IS 'Limits the number of URLs of an event to 50.';
