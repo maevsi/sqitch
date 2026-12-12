@@ -7044,14 +7044,6 @@ ALTER TABLE ONLY vibetype_private.audit_log
 
 
 --
--- Name: email email_address_key; Type: CONSTRAINT; Schema: vibetype_private; Owner: ci
---
-
-ALTER TABLE ONLY vibetype_private.email
-    ADD CONSTRAINT email_address_key UNIQUE (address);
-
-
---
 -- Name: email email_pkey; Type: CONSTRAINT; Schema: vibetype_private; Owner: ci
 --
 
@@ -7579,14 +7571,14 @@ COMMENT ON INDEX vibetype_private.idx_account_password_reset_verification IS 'Un
 -- Name: idx_email_address_hash; Type: INDEX; Schema: vibetype_private; Owner: ci
 --
 
-CREATE INDEX idx_email_address_hash ON vibetype_private.email USING btree (address_hash);
+CREATE UNIQUE INDEX idx_email_address_hash ON vibetype_private.email USING btree (address_hash);
 
 
 --
 -- Name: INDEX idx_email_address_hash; Type: COMMENT; Schema: vibetype_private; Owner: ci
 --
 
-COMMENT ON INDEX vibetype_private.idx_email_address_hash IS 'Index on the lowercased address for case-insensitive lookups.';
+COMMENT ON INDEX vibetype_private.idx_email_address_hash IS 'Ensures one row per address regardless of case, so a status report can upsert on the lowercased address.';
 
 
 --

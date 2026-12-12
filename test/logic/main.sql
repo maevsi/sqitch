@@ -42,6 +42,7 @@ GRANT USAGE ON SCHEMA vibetype_test TO vibetype_anonymous, vibetype_account;
 \i scenario/database/account_block_ids.sql
 \i scenario/database/account_password.sql
 \i scenario/database/audit_log.sql
+\i scenario/database/email/constraints.sql
 \i scenario/database/event_guest_count.sql
 \i scenario/database/event_published_at.sql
 \i scenario/database/events_invited.sql
