@@ -1432,6 +1432,7 @@ CREATE TABLE vibetype.guest (
     created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at timestamp with time zone,
     updated_by uuid,
+    invited_at timestamp with time zone,
     CONSTRAINT guest_companion_count_check CHECK ((companion_count >= 0)),
     CONSTRAINT guest_companion_count_requested_check CHECK ((companion_count_requested > 0)),
     CONSTRAINT guest_feedback_reason_check CHECK (((char_length(feedback_reason) > 0) AND (char_length(feedback_reason) <= 1000)))
@@ -1526,6 +1527,14 @@ Timestamp of when the guest was last updated.';
 
 COMMENT ON COLUMN vibetype.guest.updated_by IS '@behavior -insert -update
 The id of the account which last updated the guest. `NULL` if the guest was updated by an anonymous user.';
+
+
+--
+-- Name: COLUMN guest.invited_at; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON COLUMN vibetype.guest.invited_at IS '@behavior -insert
+Timestamp of when the organizer marked the guest as invited, as the organizer passes invitations on from their own device and the platform cannot tell whether they did. `NULL` while the guest is not marked as invited. Only the event''s organizer can set it.';
 
 
 --
@@ -2817,6 +2826,83 @@ COMMENT ON FUNCTION vibetype.jwt_update_guest_add(guest_id uuid) IS 'Adds a gues
 
 
 --
+-- Name: jwt_update_guest_remove(uuid); Type: FUNCTION; Schema: vibetype; Owner: ci
+--
+
+CREATE FUNCTION vibetype.jwt_update_guest_remove(guest_id uuid) RETURNS vibetype.jwt
+    LANGUAGE sql STRICT SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+  WITH
+  _current_time AS (
+    SELECT date_trunc('second', CURRENT_TIMESTAMP) AS now
+  ),
+  _expiry_duration AS (
+    SELECT COALESCE(current_setting('vibetype.jwt_expiry_duration', true), '1 day')::INTERVAL AS duration
+  ),
+  _claimed_jwt_id AS (
+    SELECT NULLIF(current_setting('jwt.claims.jti', true), '')::UUID AS id
+  ),
+  _existing_jwt_id AS (
+    SELECT
+      (SELECT jwt.id FROM vibetype_private.jwt WHERE jwt.id = claimed.id) AS id,
+      claimed.id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM vibetype_private.jwt WHERE jwt.id = claimed.id) AS is_ended
+    FROM _claimed_jwt_id claimed
+  ),
+  _jwt_claims AS (
+    SELECT
+      CASE
+        WHEN existing_jwt.id IS NOT NULL THEN vibetype.attendance_claim_array()
+        ELSE NULL
+      END AS attendance_claims,
+      CASE
+        WHEN existing_jwt.id IS NOT NULL THEN array_remove(vibetype.guest_claim_array(), jwt_update_guest_remove.guest_id)
+        ELSE NULL
+      END AS guest_claims,
+      COALESCE(
+        CASE WHEN NOT existing_jwt.is_ended THEN NULLIF(current_setting('jwt.claims.exp', true), '')::BIGINT END,
+        EXTRACT(EPOCH FROM (_current_time.now + _expiry_duration.duration))
+      ) AS expiration,
+      COALESCE(existing_jwt.id, gen_random_uuid()) AS token_id,
+      COALESCE(CASE WHEN NOT existing_jwt.is_ended THEN NULLIF(current_setting('jwt.claims.role', true), '') END, 'vibetype_anonymous') AS role,
+      CASE WHEN NOT existing_jwt.is_ended THEN vibetype.invoker_account_id() END AS account_id,
+      CASE WHEN NOT existing_jwt.is_ended THEN NULLIF(current_setting('jwt.claims.username', true), '') END AS username,
+      CASE WHEN NOT existing_jwt.is_ended THEN NULLIF(current_setting('jwt.claims.language', true), '')::vibetype.language END AS language
+    FROM _existing_jwt_id existing_jwt, _current_time, _expiry_duration
+  ),
+  _jwt_upsert AS (
+    INSERT INTO vibetype_private.jwt (id, token)
+    SELECT
+      token_id,
+      ROW(
+        attendance_claims,
+        expiration,
+        guest_claims,
+        token_id,
+        role,
+        account_id,
+        username,
+        language
+      )::vibetype.jwt
+    FROM _jwt_claims
+    ON CONFLICT (id) DO UPDATE
+    SET token = EXCLUDED.token
+    RETURNING token
+  )
+  SELECT token FROM _jwt_upsert;
+$$;
+
+
+ALTER FUNCTION vibetype.jwt_update_guest_remove(guest_id uuid) OWNER TO ci;
+
+--
+-- Name: FUNCTION jwt_update_guest_remove(guest_id uuid); Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON FUNCTION vibetype.jwt_update_guest_remove(guest_id uuid) IS 'Removes a guest claim from the current session.';
+
+
+--
 -- Name: language_iso_full_text_search(vibetype.language); Type: FUNCTION; Schema: vibetype; Owner: ci
 --
 
@@ -3175,6 +3261,10 @@ BEGIN
     RAISE 'Only the organizer is allowed to alter the feedback override!' USING ERRCODE = 'insufficient_privilege';
   END IF;
 
+  IF NEW.invited_at IS DISTINCT FROM OLD.invited_at AND NOT _is_organizer THEN
+    RAISE 'Only the organizer is allowed to mark the guest as invited!' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+
   -- The organizer rejects a request by clearing it, anything else about a request is up to the guest.
   IF
     NEW.companion_count_requested IS DISTINCT FROM OLD.companion_count_requested
@@ -3235,7 +3325,7 @@ ALTER FUNCTION vibetype.trigger_guest_update() OWNER TO ci;
 -- Name: FUNCTION trigger_guest_update(); Type: COMMENT; Schema: vibetype; Owner: ci
 --
 
-COMMENT ON FUNCTION vibetype.trigger_guest_update() IS 'Checks if the caller has permissions to alter the desired columns: the guest sets the feedback and its reason, requests companions and lowers them, the organizer sets the feedback override and approves companions up to the request.';
+COMMENT ON FUNCTION vibetype.trigger_guest_update() IS 'Checks if the caller has permissions to alter the desired columns: the guest sets the feedback and its reason, requests companions and lowers them, the organizer sets the feedback override, marks the guest as invited and approves companions up to the request.';
 
 
 --
@@ -7040,7 +7130,7 @@ ALTER TABLE ONLY vibetype.profile_picture
 --
 
 ALTER TABLE ONLY vibetype.report
-    ADD CONSTRAINT report_created_by_target_account_id_target_event_id_target__key UNIQUE (created_by, target_account_id, target_event_id, target_upload_id);
+    ADD CONSTRAINT report_created_by_target_account_id_target_event_id_target__key UNIQUE NULLS NOT DISTINCT (created_by, target_account_id, target_event_id, target_upload_id);
 
 
 --
@@ -9580,6 +9670,13 @@ GRANT INSERT(updated_by) ON TABLE vibetype.guest TO vibetype_account;
 
 
 --
+-- Name: COLUMN guest.invited_at; Type: ACL; Schema: vibetype; Owner: ci
+--
+
+GRANT UPDATE(invited_at) ON TABLE vibetype.guest TO vibetype_account;
+
+
+--
 -- Name: FUNCTION create_guests(event_id uuid, contact_ids uuid[]); Type: ACL; Schema: vibetype; Owner: ci
 --
 
@@ -9925,6 +10022,15 @@ GRANT ALL ON FUNCTION vibetype.jwt_update_attendance_add(attendance_id uuid) TO 
 REVOKE ALL ON FUNCTION vibetype.jwt_update_guest_add(guest_id uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION vibetype.jwt_update_guest_add(guest_id uuid) TO vibetype_account;
 GRANT ALL ON FUNCTION vibetype.jwt_update_guest_add(guest_id uuid) TO vibetype_anonymous;
+
+
+--
+-- Name: FUNCTION jwt_update_guest_remove(guest_id uuid); Type: ACL; Schema: vibetype; Owner: ci
+--
+
+REVOKE ALL ON FUNCTION vibetype.jwt_update_guest_remove(guest_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION vibetype.jwt_update_guest_remove(guest_id uuid) TO vibetype_account;
+GRANT ALL ON FUNCTION vibetype.jwt_update_guest_remove(guest_id uuid) TO vibetype_anonymous;
 
 
 --

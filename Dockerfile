@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 # check=skip=SecretsUsedInArgOrEnv
 
 ##############################
@@ -10,7 +10,7 @@ RUN apt-get update \
 
 
 ##############################
-FROM sqitch/sqitch:v1.6.1.4 AS prepare
+FROM sqitch/sqitch:v1.6.1.4@sha256:e0934eab9f7dd00c7467361e09970a553c10d971155e10ef2c3410242eb95dbc AS prepare
 
 # tini forwards stop signals to the whole process group, as `sh -c` in the entrypoint does not pass them on.
 COPY --from=tini /usr/bin/tini-static /usr/bin/tini
@@ -34,33 +34,57 @@ COPY ./src ./
 
 
 ###########################
-# sqitch is not available for alpine linux as of 2025-11-20 (https://github.com/sqitchers/sqitch/issues/351#issuecomment-614153859)
-FROM postgres:18.7-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328 AS postgres-base
+# Alpine packages no sqitch (https://github.com/sqitchers/sqitch/issues/351#issuecomment-614153859), so it comes from CPAN.
+# Its dependencies come from Alpine where packaged, as compiling them from CPAN takes minutes, which leaves a few pure-Perl ones for cpanm.
+FROM ghcr.io/maevsi/postgres:2.0.1@sha256:11bbcefc55a7312ec0a36e54e54e8add8cffdfdf2a3db05900eb9ad0186d4b14 AS postgres-base
 
 ENV POSTGRES_DB=ci_database
 ENV POSTGRES_PASSWORD_FILE=/run/secrets/postgres-password
 ENV POSTGRES_USER=ci
 
-# renovate: datasource=deb distro=debian depName=jq suite=trixie
-ENV JQ_VERSION="1.7.1-6+deb13u4"
-# renovate: datasource=deb distro=debian depName=sqitch suite=trixie
-ENV SQITCH_VERSION="1.5.2-1"
+# renovate: datasource=cpan depName=App::Sqitch
+ENV SQITCH_VERSION="v1.6.1"
+# sqitch fails with "Cannot determine local time zone" otherwise, as Alpine has no /etc/localtime.
+ENV TZ=UTC
 
 WORKDIR /srv/app
 
-# plain HTTP to apt.postgresql.org gets blocked with 403 behind TLS-inspecting proxies, and HTTPS needs the certificates that the base image lacks, which come from Debian's sources alone
-RUN mv /etc/apt/sources.list.d/pgdg.list /tmp/pgdg.list \
-  && apt-get update \
-  && apt-get install --no-install-recommends -y ca-certificates \
-  && sed 's|http://apt.postgresql.org|https://apt.postgresql.org|' /tmp/pgdg.list > /etc/apt/sources.list.d/pgdg.list \
-  && rm /tmp/pgdg.list
-
-RUN apt-get update \
-  && apt-get install --no-install-recommends -y \
-    jq="${JQ_VERSION}" \
-    postgresql-18-postgis-3 \
-    postgresql-18-postgis-3-scripts \
-    sqitch="${SQITCH_VERSION}" \
+RUN apk add --no-cache \
+    jq \
+    make \
+    perl-algorithm-backoff \
+    perl-app-cpanminus \
+    perl-clone \
+    perl-datetime \
+    perl-datetime-timezone \
+    perl-dbd-pg \
+    perl-devel-stacktrace \
+    perl-encode-locale \
+    perl-file-which \
+    perl-hash-merge \
+    perl-ipc-run3 \
+    perl-ipc-system-simple \
+    perl-list-moreutils \
+    perl-module-build \
+    perl-module-runtime \
+    perl-moo \
+    perl-moox-types-mooselike \
+    perl-namespace-autoclean \
+    perl-params-util \
+    perl-path-class \
+    perl-perlio-utf8_strict \
+    perl-pod-parser \
+    perl-string-shellquote \
+    perl-sub-exporter \
+    perl-term-readkey \
+    perl-test-exception \
+    perl-try-tiny \
+    perl-type-tiny \
+    perl-uri \
+    perl-uri-db \
+    perl-yaml-tiny \
+  && cpanm --notest --quiet "App::Sqitch@${SQITCH_VERSION}" \
+  && rm -rf /root/.cpanm \
   && mkdir -p /run/secrets \
   && echo "gizmosql"      > /run/secrets/postgres-role-service-gizmosql-username \
   && echo "grafana"       > /run/secrets/postgres-role-service-grafana-username \

@@ -106,6 +106,7 @@ GRANT USAGE ON SCHEMA vibetype_test TO vibetype_anonymous, vibetype_account;
 \i scenario/model/jwt_create.sql
 \i scenario/model/jwt_update.sql
 \i scenario/model/jwt_update_attendance_add.sql
+\i scenario/model/jwt_update_guest_remove.sql
 -- \i scenario/model/invite.sql -- TODO: remove comment when PR "feat(notification)!: inherit invitations" has been merged
 \i scenario/model/language_iso_full_text_search.sql
 \i scenario/model/preference.sql

@@ -1,3 +1,27 @@
+## [15.6.0](https://github.com/maevsi/sqitch/compare/15.5.0...15.6.0) (2026-12-08)
+
+### Features
+
+* **jwt:** add guest claim removal ([#481](https://github.com/maevsi/sqitch/issues/481)) ([125b102](https://github.com/maevsi/sqitch/commit/125b102b1e1cb295924a0d298fe5392108e53fa0))
+
+## [15.5.0](https://github.com/maevsi/sqitch/compare/15.4.2...15.5.0) (2026-12-08)
+
+### Features
+
+* **guest:** let organizers mark guests as invited ([#479](https://github.com/maevsi/sqitch/issues/479)) ([b28c461](https://github.com/maevsi/sqitch/commit/b28c4616de33eee48ffcd02424c906334bfb745a))
+
+## [15.4.2](https://github.com/maevsi/sqitch/compare/15.4.1...15.4.2) (2026-12-08)
+
+### Bug Fixes
+
+* **report:** reject duplicate reports on the same element ([#478](https://github.com/maevsi/sqitch/issues/478)) ([90f8f32](https://github.com/maevsi/sqitch/commit/90f8f3299772b92ea78da31c6cb053ec648e142b))
+
+## [15.4.1](https://github.com/maevsi/sqitch/compare/15.4.0...15.4.1) (2026-12-07)
+
+### Bug Fixes
+
+* **deps:** update all non-major dependencies ([bd68f42](https://github.com/maevsi/sqitch/commit/bd68f42c94fa1c1465d4600825e855b3a07f445c))
+
 ## [15.4.0](https://github.com/maevsi/sqitch/compare/15.3.0...15.4.0) (2026-12-04)
 
 ### Features

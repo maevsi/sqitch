@@ -316,6 +316,77 @@ BEGIN
 END $$;
 ROLLBACK TO SAVEPOINT guest_feedback_override;
 
+-- Only the organizer marks a guest as invited and clears the mark again.
+SAVEPOINT guest_invited_at;
+DO $$
+DECLARE
+  accountA UUID;
+  accountB UUID;
+  contactAB UUID;
+  contactAX UUID;
+  eventA UUID;
+  guestAB UUID;
+  guestAX UUID;
+BEGIN
+  accountA := vibetype_test.account_registration_verified('a', 'a@example.com');
+  accountB := vibetype_test.account_registration_verified('b', 'b@example.com');
+
+  contactAB := vibetype_test.contact_create(accountA, 'b@example.com');
+  contactAX := vibetype_test.contact_create(accountA, 'x@example.com');
+  eventA := vibetype_test.event_create(accountA, 'Event by A', 'event-by-a', '2025-06-01 20:00', 'private');
+  guestAB := vibetype_test.guest_create(accountA, eventA, contactAB);
+  guestAX := vibetype_test.guest_create(accountA, eventA, contactAX);
+
+  PERFORM vibetype_test.invoker_set(accountA);
+
+  BEGIN
+    INSERT INTO vibetype.guest(contact_id, event_id, invited_at) VALUES (vibetype_test.contact_create(accountA, 'y@example.com'), eventA, CURRENT_TIMESTAMP);
+    RAISE EXCEPTION 'Test failed: an insert set the invitation mark';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+
+  UPDATE vibetype.guest SET invited_at = CURRENT_TIMESTAMP WHERE id = guestAB;
+
+  IF (SELECT invited_at FROM vibetype.guest WHERE id = guestAB) IS NULL THEN
+    RAISE EXCEPTION 'Test failed: the organizer could not mark the guest as invited';
+  END IF;
+
+  PERFORM vibetype_test.invoker_set_previous();
+  PERFORM vibetype_test.invoker_set(accountB);
+
+  BEGIN
+    UPDATE vibetype.guest SET invited_at = NULL WHERE id = guestAB;
+    RAISE EXCEPTION 'Test failed: a guest altered the invitation mark';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+
+  PERFORM vibetype_test.invoker_set_previous();
+  PERFORM vibetype_test.invoker_set_anonymous();
+  PERFORM set_config('jwt.claims.guests', json_build_array(guestAX)::TEXT, true);
+
+  BEGIN
+    UPDATE vibetype.guest SET invited_at = CURRENT_TIMESTAMP WHERE id = guestAX;
+    RAISE EXCEPTION 'Test failed: an anonymous guest altered the invitation mark';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+
+  PERFORM set_config('jwt.claims.guests', '', true);
+  PERFORM vibetype_test.invoker_set_previous();
+  PERFORM vibetype_test.invoker_set(accountA);
+
+  UPDATE vibetype.guest SET invited_at = NULL WHERE id = guestAB;
+
+  IF (SELECT invited_at FROM vibetype.guest WHERE id = guestAB) IS NOT NULL THEN
+    RAISE EXCEPTION 'Test failed: the organizer could not clear the invitation mark';
+  END IF;
+
+  PERFORM vibetype_test.invoker_set_previous();
+END $$;
+ROLLBACK TO SAVEPOINT guest_invited_at;
+
 SAVEPOINT guest_feedback_reason;
 DO $$
 DECLARE
