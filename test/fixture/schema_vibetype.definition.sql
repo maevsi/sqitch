@@ -1560,6 +1560,54 @@ COMMENT ON FUNCTION vibetype.create_guests(event_id uuid, contact_ids uuid[]) IS
 
 
 --
+-- Name: event_urls_distinct(text[]); Type: FUNCTION; Schema: vibetype; Owner: ci
+--
+
+CREATE FUNCTION vibetype.event_urls_distinct(_urls text[]) RETURNS boolean
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+    AS $$
+  SELECT (SELECT count(DISTINCT u) FROM unnest(_urls) AS u) = cardinality(_urls);
+$$;
+
+
+ALTER FUNCTION vibetype.event_urls_distinct(_urls text[]) OWNER TO ci;
+
+--
+-- Name: FUNCTION event_urls_distinct(_urls text[]); Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON FUNCTION vibetype.event_urls_distinct(_urls text[]) IS '@behavior -*
+Returns whether the elements of an event''s urls are all different.';
+
+
+--
+-- Name: event_urls_valid(text[]); Type: FUNCTION; Schema: vibetype; Owner: ci
+--
+
+CREATE FUNCTION vibetype.event_urls_valid(_urls text[]) RETURNS boolean
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+    AS $_$
+  SELECT NOT EXISTS (
+    SELECT 1
+    FROM unnest(_urls) AS u
+    WHERE u IS NULL
+      OR char_length(u) > 2000
+      OR u !~ '^https://[^[:space:]]+$'
+  );
+$_$;
+
+
+ALTER FUNCTION vibetype.event_urls_valid(_urls text[]) OWNER TO ci;
+
+--
+-- Name: FUNCTION event_urls_valid(_urls text[]); Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON FUNCTION vibetype.event_urls_valid(_urls text[]) IS '@behavior -*
+Returns whether every element of an event''s urls is an https URL of at most 2,000 characters, the same rule as the url column.';
+
+
+--
 -- Name: event; Type: TABLE; Schema: vibetype; Owner: ci
 --
 
@@ -1587,12 +1635,16 @@ CREATE TABLE vibetype.event (
     guest_count integer DEFAULT 0 NOT NULL,
     guest_count_accepted integer DEFAULT 0 NOT NULL,
     effective_end timestamp with time zone GENERATED ALWAYS AS (COALESCE("end", start)) STORED,
+    urls text[] DEFAULT '{}'::text[] NOT NULL,
     CONSTRAINT event_description_check CHECK (((char_length(description) > 0) AND (char_length(description) <= 10000))),
     CONSTRAINT event_guest_count_maximum_check CHECK ((guest_count_maximum > 0)),
     CONSTRAINT event_invitation_text_check CHECK ((((char_length(invitation_text) >= 1) AND (char_length(invitation_text) <= 1000)) AND (invitation_text !~ '\{(?!(event|link|name|organizer|start)\})'::text))),
     CONSTRAINT event_name_check CHECK (((char_length(name) > 0) AND (char_length(name) <= 100))),
     CONSTRAINT event_slug_check CHECK (((char_length(slug) <= 100) AND (slug ~ '^[-A-Za-z0-9]+$'::text))),
-    CONSTRAINT event_url_check CHECK (((char_length(url) <= 2000) AND (url ~ '^https://[^[:space:]]+$'::text)))
+    CONSTRAINT event_url_check CHECK (((char_length(url) <= 2000) AND (url ~ '^https://[^[:space:]]+$'::text))),
+    CONSTRAINT event_urls_cardinality_check CHECK ((cardinality(urls) <= 50)),
+    CONSTRAINT event_urls_distinct_check CHECK (vibetype.event_urls_distinct(urls)),
+    CONSTRAINT event_urls_valid_check CHECK (vibetype.event_urls_valid(urls))
 );
 
 
@@ -1764,6 +1816,34 @@ The number of seats taken by guests whose effective feedback is accepted, the or
 
 COMMENT ON COLUMN vibetype.event.effective_end IS '@behavior -*
 The event''s end date and time, falling back to its start when no explicit end is set.';
+
+
+--
+-- Name: COLUMN event.urls; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON COLUMN vibetype.event.urls IS 'The event''s public pages, including the url. Holds at most 50 distinct entries, each starting with "https://" and not exceeding 2,000 characters.';
+
+
+--
+-- Name: CONSTRAINT event_urls_cardinality_check ON event; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON CONSTRAINT event_urls_cardinality_check ON vibetype.event IS 'Limits the number of URLs of an event to 50.';
+
+
+--
+-- Name: CONSTRAINT event_urls_distinct_check ON event; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON CONSTRAINT event_urls_distinct_check ON vibetype.event IS 'Ensures that an event does not list the same URL twice.';
+
+
+--
+-- Name: CONSTRAINT event_urls_valid_check ON event; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON CONSTRAINT event_urls_valid_check ON vibetype.event IS 'Ensures that every URL of an event starts with "https://" and does not exceed 2,000 characters.';
 
 
 --
@@ -5173,6 +5253,74 @@ Timestamp when the link was created. Defaults to the current timestamp.';
 
 
 --
+-- Name: event_occurrence; Type: TABLE; Schema: vibetype; Owner: ci
+--
+
+CREATE TABLE vibetype.event_occurrence (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    "end" timestamp with time zone,
+    event_id uuid NOT NULL,
+    start timestamp with time zone NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT event_occurrence_end_check CHECK (("end" > start))
+);
+
+
+ALTER TABLE vibetype.event_occurrence OWNER TO ci;
+
+--
+-- Name: TABLE event_occurrence; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON TABLE vibetype.event_occurrence IS 'A date of an event, which can take place on several dates. The start and end of the event itself are its primary date, and this table lists all dates, the primary date included.';
+
+
+--
+-- Name: COLUMN event_occurrence.id; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON COLUMN vibetype.event_occurrence.id IS '@behavior -insert -update
+Primary key, uniquely identifies each occurrence.';
+
+
+--
+-- Name: COLUMN event_occurrence."end"; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON COLUMN vibetype.event_occurrence."end" IS 'The occurrence''s end date and time, with time zone. Optional, and must be after the start.';
+
+
+--
+-- Name: COLUMN event_occurrence.event_id; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON COLUMN vibetype.event_occurrence.event_id IS '@behavior -update
+Reference to the event the occurrence belongs to.';
+
+
+--
+-- Name: COLUMN event_occurrence.start; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON COLUMN vibetype.event_occurrence.start IS 'The occurrence''s start date and time, with time zone.';
+
+
+--
+-- Name: COLUMN event_occurrence.created_at; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON COLUMN vibetype.event_occurrence.created_at IS '@behavior -insert -update
+Timestamp of when the occurrence was created, defaults to the current timestamp.';
+
+
+--
+-- Name: CONSTRAINT event_occurrence_end_check ON event_occurrence; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON CONSTRAINT event_occurrence_end_check ON vibetype.event_occurrence IS 'Ensures that an occurrence ends after it starts.';
+
+
+--
 -- Name: event_recommendation; Type: TABLE; Schema: vibetype; Owner: ci
 --
 
@@ -6782,6 +6930,29 @@ ALTER TABLE ONLY vibetype.event_invitation_link
 
 
 --
+-- Name: event_occurrence event_occurrence_event_id_start_key; Type: CONSTRAINT; Schema: vibetype; Owner: ci
+--
+
+ALTER TABLE ONLY vibetype.event_occurrence
+    ADD CONSTRAINT event_occurrence_event_id_start_key UNIQUE (event_id, start);
+
+
+--
+-- Name: CONSTRAINT event_occurrence_event_id_start_key ON event_occurrence; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON CONSTRAINT event_occurrence_event_id_start_key ON vibetype.event_occurrence IS 'Ensures that an event lists each start once, which also indexes the reference to the event.';
+
+
+--
+-- Name: event_occurrence event_occurrence_pkey; Type: CONSTRAINT; Schema: vibetype; Owner: ci
+--
+
+ALTER TABLE ONLY vibetype.event_occurrence
+    ADD CONSTRAINT event_occurrence_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: event event_pkey; Type: CONSTRAINT; Schema: vibetype; Owner: ci
 --
 
@@ -7363,6 +7534,20 @@ CREATE INDEX idx_event_name_trgm ON vibetype.event USING gin (name public.gin_tr
 --
 
 COMMENT ON INDEX vibetype.idx_event_name_trgm IS 'GIN trigram index on the name, used for prefix and typo-tolerant search fallback.';
+
+
+--
+-- Name: idx_event_occurrence_start; Type: INDEX; Schema: vibetype; Owner: ci
+--
+
+CREATE INDEX idx_event_occurrence_start ON vibetype.event_occurrence USING btree (start);
+
+
+--
+-- Name: INDEX idx_event_occurrence_start; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON INDEX vibetype.idx_event_occurrence_start IS 'B-Tree index on the start, for listing an event''s occurrences in order.';
 
 
 --
@@ -8076,6 +8261,14 @@ ALTER TABLE ONLY vibetype.event_invitation_link
 
 
 --
+-- Name: event_occurrence event_occurrence_event_id_fkey; Type: FK CONSTRAINT; Schema: vibetype; Owner: ci
+--
+
+ALTER TABLE ONLY vibetype.event_occurrence
+    ADD CONSTRAINT event_occurrence_event_id_fkey FOREIGN KEY (event_id) REFERENCES vibetype.event(id) ON DELETE CASCADE;
+
+
+--
 -- Name: event_recommendation event_recommendation_account_id_fkey; Type: FK CONSTRAINT; Schema: vibetype; Owner: ci
 --
 
@@ -8709,6 +8902,48 @@ ALTER TABLE vibetype.event_invitation_link ENABLE ROW LEVEL SECURITY;
 CREATE POLICY event_invitation_link_all ON vibetype.event_invitation_link USING ((EXISTS ( SELECT 1
    FROM vibetype.event e
   WHERE ((e.id = event_invitation_link.event_id) AND (e.created_by = ( SELECT vibetype.invoker_account_id() AS invoker_account_id))))));
+
+
+--
+-- Name: event_occurrence; Type: ROW SECURITY; Schema: vibetype; Owner: ci
+--
+
+ALTER TABLE vibetype.event_occurrence ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: event_occurrence event_occurrence_delete; Type: POLICY; Schema: vibetype; Owner: ci
+--
+
+CREATE POLICY event_occurrence_delete ON vibetype.event_occurrence FOR DELETE USING ((EXISTS ( SELECT 1
+   FROM vibetype.event e
+  WHERE ((e.id = event_occurrence.event_id) AND (e.created_by = ( SELECT vibetype.invoker_account_id() AS invoker_account_id))))));
+
+
+--
+-- Name: event_occurrence event_occurrence_insert; Type: POLICY; Schema: vibetype; Owner: ci
+--
+
+CREATE POLICY event_occurrence_insert ON vibetype.event_occurrence FOR INSERT WITH CHECK ((EXISTS ( SELECT 1
+   FROM vibetype.event e
+  WHERE ((e.id = event_occurrence.event_id) AND (e.created_by = ( SELECT vibetype.invoker_account_id() AS invoker_account_id))))));
+
+
+--
+-- Name: event_occurrence event_occurrence_select; Type: POLICY; Schema: vibetype; Owner: ci
+--
+
+CREATE POLICY event_occurrence_select ON vibetype.event_occurrence FOR SELECT USING ((EXISTS ( SELECT 1
+   FROM vibetype.event e
+  WHERE (e.id = event_occurrence.event_id))));
+
+
+--
+-- Name: event_occurrence event_occurrence_update; Type: POLICY; Schema: vibetype; Owner: ci
+--
+
+CREATE POLICY event_occurrence_update ON vibetype.event_occurrence FOR UPDATE USING ((EXISTS ( SELECT 1
+   FROM vibetype.event e
+  WHERE ((e.id = event_occurrence.event_id) AND (e.created_by = ( SELECT vibetype.invoker_account_id() AS invoker_account_id))))));
 
 
 --
@@ -9451,6 +9686,22 @@ GRANT ALL ON FUNCTION vibetype.create_guests(event_id uuid, contact_ids uuid[]) 
 
 
 --
+-- Name: FUNCTION event_urls_distinct(_urls text[]); Type: ACL; Schema: vibetype; Owner: ci
+--
+
+REVOKE ALL ON FUNCTION vibetype.event_urls_distinct(_urls text[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION vibetype.event_urls_distinct(_urls text[]) TO vibetype_account;
+
+
+--
+-- Name: FUNCTION event_urls_valid(_urls text[]); Type: ACL; Schema: vibetype; Owner: ci
+--
+
+REVOKE ALL ON FUNCTION vibetype.event_urls_valid(_urls text[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION vibetype.event_urls_valid(_urls text[]) TO vibetype_account;
+
+
+--
 -- Name: TABLE event; Type: ACL; Schema: vibetype; Owner: ci
 --
 
@@ -9597,6 +9848,13 @@ GRANT INSERT(created_at),UPDATE(created_at) ON TABLE vibetype.event TO vibetype_
 --
 
 GRANT INSERT(created_by),UPDATE(created_by) ON TABLE vibetype.event TO vibetype_account;
+
+
+--
+-- Name: COLUMN event.urls; Type: ACL; Schema: vibetype; Owner: ci
+--
+
+GRANT INSERT(urls),UPDATE(urls) ON TABLE vibetype.event TO vibetype_account;
 
 
 --
@@ -10250,6 +10508,35 @@ GRANT SELECT,DELETE ON TABLE vibetype.event_invitation_link TO vibetype_account;
 --
 
 GRANT INSERT(event_id) ON TABLE vibetype.event_invitation_link TO vibetype_account;
+
+
+--
+-- Name: TABLE event_occurrence; Type: ACL; Schema: vibetype; Owner: ci
+--
+
+GRANT SELECT ON TABLE vibetype.event_occurrence TO vibetype_anonymous;
+GRANT SELECT,DELETE ON TABLE vibetype.event_occurrence TO vibetype_account;
+
+
+--
+-- Name: COLUMN event_occurrence."end"; Type: ACL; Schema: vibetype; Owner: ci
+--
+
+GRANT INSERT("end"),UPDATE("end") ON TABLE vibetype.event_occurrence TO vibetype_account;
+
+
+--
+-- Name: COLUMN event_occurrence.event_id; Type: ACL; Schema: vibetype; Owner: ci
+--
+
+GRANT INSERT(event_id) ON TABLE vibetype.event_occurrence TO vibetype_account;
+
+
+--
+-- Name: COLUMN event_occurrence.start; Type: ACL; Schema: vibetype; Owner: ci
+--
+
+GRANT INSERT(start),UPDATE(start) ON TABLE vibetype.event_occurrence TO vibetype_account;
 
 
 --

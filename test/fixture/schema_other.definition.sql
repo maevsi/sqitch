@@ -18,6 +18,15 @@ SET client_min_messages = warning;
 SET row_security = off;
 
 --
+-- Name: savenicht; Type: SCHEMA; Schema: -; Owner: ci
+--
+
+CREATE SCHEMA savenicht;
+
+
+ALTER SCHEMA savenicht OWNER TO ci;
+
+--
 -- Name: sqitch; Type: SCHEMA; Schema: -; Owner: ci
 --
 
@@ -693,6 +702,13 @@ ALTER TABLE ONLY sqitch.tags
 
 ALTER TABLE ONLY sqitch.tags
     ADD CONSTRAINT tags_project_fkey FOREIGN KEY (project) REFERENCES sqitch.projects(project) ON UPDATE CASCADE;
+
+
+--
+-- Name: SCHEMA savenicht; Type: ACL; Schema: -; Owner: ci
+--
+
+GRANT ALL ON SCHEMA savenicht TO savenicht;
 
 
 --
