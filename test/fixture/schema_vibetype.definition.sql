@@ -1587,10 +1587,35 @@ CREATE TABLE vibetype.event (
     guest_count integer DEFAULT 0 NOT NULL,
     guest_count_accepted integer DEFAULT 0 NOT NULL,
     effective_end timestamp with time zone GENERATED ALWAYS AS (COALESCE("end", start)) STORED,
+    recurrence_dates timestamp with time zone[],
+    recurrence_exception_dates timestamp with time zone[],
+    recurrence_rule text,
     CONSTRAINT event_description_check CHECK (((char_length(description) > 0) AND (char_length(description) <= 10000))),
     CONSTRAINT event_guest_count_maximum_check CHECK ((guest_count_maximum > 0)),
     CONSTRAINT event_invitation_text_check CHECK ((((char_length(invitation_text) >= 1) AND (char_length(invitation_text) <= 1000)) AND (invitation_text !~ '\{(?!(event|link|name|organizer|start)\})'::text))),
     CONSTRAINT event_name_check CHECK (((char_length(name) > 0) AND (char_length(name) <= 100))),
+    CONSTRAINT event_recurrence_dates_check CHECK ((((cardinality(recurrence_dates) >= 1) AND (cardinality(recurrence_dates) <= 1000)) AND (array_position(recurrence_dates, NULL::timestamp with time zone) IS NULL))),
+    CONSTRAINT event_recurrence_exception_dates_check CHECK ((((cardinality(recurrence_exception_dates) >= 1) AND (cardinality(recurrence_exception_dates) <= 1000)) AND (array_position(recurrence_exception_dates, NULL::timestamp with time zone) IS NULL))),
+    CONSTRAINT event_recurrence_rule_check CHECK (((char_length(recurrence_rule) <= 1000) AND (recurrence_rule ~ '(^|;)FREQ='::text) AND (recurrence_rule !~ '(^|;)([A-Z]+)=.*;\2='::text) AND ((recurrence_rule || ';'::text) ~ '(?x)
+      ^(
+        (
+            FREQ=(SECONDLY|MINUTELY|HOURLY|DAILY|WEEKLY|MONTHLY|YEARLY)
+          | UNTIL=[0-9]{8}(T[0-9]{6}Z?)?
+          | COUNT=[1-9][0-9]*
+          | INTERVAL=[1-9][0-9]*
+          | BYSECOND=([0-5]?[0-9]|60)(,([0-5]?[0-9]|60))*
+          | BYMINUTE=[0-5]?[0-9](,[0-5]?[0-9])*
+          | BYHOUR=([01]?[0-9]|2[0-3])(,([01]?[0-9]|2[0-3]))*
+          | BYDAY=([+-]?(0?[1-9]|[1-4][0-9]|5[0-3]))?(MO|TU|WE|TH|FR|SA|SU)(,([+-]?(0?[1-9]|[1-4][0-9]|5[0-3]))?(MO|TU|WE|TH|FR|SA|SU))*
+          | BYMONTHDAY=[+-]?(0?[1-9]|[12][0-9]|3[01])(,[+-]?(0?[1-9]|[12][0-9]|3[01]))*
+          | BYYEARDAY=[+-]?(0{0,2}[1-9]|0?[1-9][0-9]|[12][0-9]{2}|3[0-5][0-9]|36[0-6])(,[+-]?(0{0,2}[1-9]|0?[1-9][0-9]|[12][0-9]{2}|3[0-5][0-9]|36[0-6]))*
+          | BYWEEKNO=[+-]?(0?[1-9]|[1-4][0-9]|5[0-3])(,[+-]?(0?[1-9]|[1-4][0-9]|5[0-3]))*
+          | BYMONTH=(0?[1-9]|1[0-2])(,(0?[1-9]|1[0-2]))*
+          | BYSETPOS=[+-]?(0{0,2}[1-9]|0?[1-9][0-9]|[12][0-9]{2}|3[0-5][0-9]|36[0-6])(,[+-]?(0{0,2}[1-9]|0?[1-9][0-9]|[12][0-9]{2}|3[0-5][0-9]|36[0-6]))*
+          | WKST=(MO|TU|WE|TH|FR|SA|SU)
+        );
+      )+$'::text))),
+    CONSTRAINT event_recurrence_rule_until_count_check CHECK ((NOT ((recurrence_rule ~ '(^|;)UNTIL='::text) AND (recurrence_rule ~ '(^|;)COUNT='::text)))),
     CONSTRAINT event_slug_check CHECK (((char_length(slug) <= 100) AND (slug ~ '^[-A-Za-z0-9]+$'::text))),
     CONSTRAINT event_url_check CHECK (((char_length(url) <= 2000) AND (url ~ '^https://[^[:space:]]+$'::text)))
 );
@@ -1764,6 +1789,59 @@ The number of seats taken by guests whose effective feedback is accepted, the or
 
 COMMENT ON COLUMN vibetype.event.effective_end IS '@behavior -*
 The event''s end date and time, falling back to its start when no explicit end is set.';
+
+
+--
+-- Name: COLUMN event.recurrence_dates; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON COLUMN vibetype.event.recurrence_dates IS 'Additional start dates and times of the event''s instances, besides those its recurrence rule produces (RDATE in RFC 5545). `NULL` when there are none, otherwise 1 to 1,000 entries without `NULL` elements. Each instance lasts as long as the event itself.';
+
+
+--
+-- Name: COLUMN event.recurrence_exception_dates; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON COLUMN vibetype.event.recurrence_exception_dates IS 'Start dates and times excluded from the event''s instances, which the recurrence rule or the recurrence dates would otherwise produce (EXDATE in RFC 5545). `NULL` when there are none, otherwise 1 to 1,000 entries without `NULL` elements.';
+
+
+--
+-- Name: COLUMN event.recurrence_rule; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON COLUMN vibetype.event.recurrence_rule IS 'The rule by which the event repeats, as the value of an RFC 5545 RRULE property without the `RRULE:` prefix, e.g. `FREQ=WEEKLY;BYDAY=TU;UNTIL=20271231T235959Z`. `NULL` for an event that does not repeat. The event''s start, end and time zone are the first instance (DTSTART, DTEND and TZID).
+
+The database checks the rule''s shape only, not its meaning: it must name a frequency (`FREQ`), use only the rule parts `FREQ`, `UNTIL`, `COUNT`, `INTERVAL`, `BYSECOND`, `BYMINUTE`, `BYHOUR`, `BYDAY`, `BYMONTHDAY`, `BYYEARDAY`, `BYWEEKNO`, `BYMONTH`, `BYSETPOS` and `WKST` in upper case, each at most once and with a value in its range, end either by `UNTIL` or by `COUNT` but not both, and not exceed 1,000 characters.
+
+The database does not expand the rule: whoever writes the event also writes its instances to `event_occurrence`.';
+
+
+--
+-- Name: CONSTRAINT event_recurrence_dates_check ON event; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON CONSTRAINT event_recurrence_dates_check ON vibetype.event IS 'Ensures that the recurrence dates hold 1 to 1,000 entries and no `NULL` element.';
+
+
+--
+-- Name: CONSTRAINT event_recurrence_exception_dates_check ON event; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON CONSTRAINT event_recurrence_exception_dates_check ON vibetype.event IS 'Ensures that the recurrence exception dates hold 1 to 1,000 entries and no `NULL` element.';
+
+
+--
+-- Name: CONSTRAINT event_recurrence_rule_check ON event; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON CONSTRAINT event_recurrence_rule_check ON vibetype.event IS 'Ensures that the recurrence rule has the shape of an RFC 5545 RRULE value: a frequency, only known rule parts in upper case, each at most once and with a value in its range, and at most 1,000 characters.';
+
+
+--
+-- Name: CONSTRAINT event_recurrence_rule_until_count_check ON event; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON CONSTRAINT event_recurrence_rule_until_count_check ON vibetype.event IS 'Ensures that the recurrence rule does not use both UNTIL and COUNT, which RFC 5545 forbids.';
 
 
 --
@@ -5173,6 +5251,93 @@ Timestamp when the link was created. Defaults to the current timestamp.';
 
 
 --
+-- Name: event_occurrence; Type: TABLE; Schema: vibetype; Owner: ci
+--
+
+CREATE TABLE vibetype.event_occurrence (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    "end" timestamp with time zone,
+    event_id uuid NOT NULL,
+    is_cancelled boolean DEFAULT false NOT NULL,
+    recurrence_id timestamp with time zone NOT NULL,
+    start timestamp with time zone NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT event_occurrence_end_check CHECK (("end" > start))
+);
+
+
+ALTER TABLE vibetype.event_occurrence OWNER TO ci;
+
+--
+-- Name: TABLE event_occurrence; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON TABLE vibetype.event_occurrence IS 'An instance of an event, following the RFC 5545 recurrence of the event: its start, end, recurrence rule, recurrence dates and recurrence exception dates. An event that does not repeat has one instance, its own start and end.
+
+The database does not expand recurrence rules, so whoever writes the event also writes its instances here.';
+
+
+--
+-- Name: COLUMN event_occurrence.id; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON COLUMN vibetype.event_occurrence.id IS '@behavior -insert -update
+Primary key, uniquely identifies each occurrence.';
+
+
+--
+-- Name: COLUMN event_occurrence."end"; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON COLUMN vibetype.event_occurrence."end" IS 'The end date and time of the instance, with time zone, which differs from the one its recurrence implies when the instance was moved. Optional, and must be after the start.';
+
+
+--
+-- Name: COLUMN event_occurrence.event_id; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON COLUMN vibetype.event_occurrence.event_id IS '@behavior -update
+Reference to the event the occurrence is an instance of.';
+
+
+--
+-- Name: COLUMN event_occurrence.is_cancelled; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON COLUMN vibetype.event_occurrence.is_cancelled IS 'Indicates whether this instance is cancelled while the rest of the event takes place (STATUS:CANCELLED on an instance in RFC 5545). Defaults to `false`.';
+
+
+--
+-- Name: COLUMN event_occurrence.recurrence_id; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON COLUMN vibetype.event_occurrence.recurrence_id IS '@behavior -update
+The start date and time of the instance as the event''s recurrence produces it (RECURRENCE-ID in RFC 5545), which identifies the instance within the event even when it was moved. The event''s own instance has the event''s start.';
+
+
+--
+-- Name: COLUMN event_occurrence.start; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON COLUMN vibetype.event_occurrence.start IS 'The start date and time of the instance, with time zone, which differs from the recurrence id when the instance was moved.';
+
+
+--
+-- Name: COLUMN event_occurrence.created_at; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON COLUMN vibetype.event_occurrence.created_at IS '@behavior -insert -update
+Timestamp of when the occurrence was created, defaults to the current timestamp.';
+
+
+--
+-- Name: CONSTRAINT event_occurrence_end_check ON event_occurrence; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON CONSTRAINT event_occurrence_end_check ON vibetype.event_occurrence IS 'Ensures that an occurrence ends after it starts.';
+
+
+--
 -- Name: event_recommendation; Type: TABLE; Schema: vibetype; Owner: ci
 --
 
@@ -6782,6 +6947,29 @@ ALTER TABLE ONLY vibetype.event_invitation_link
 
 
 --
+-- Name: event_occurrence event_occurrence_event_id_recurrence_id_key; Type: CONSTRAINT; Schema: vibetype; Owner: ci
+--
+
+ALTER TABLE ONLY vibetype.event_occurrence
+    ADD CONSTRAINT event_occurrence_event_id_recurrence_id_key UNIQUE (event_id, recurrence_id);
+
+
+--
+-- Name: CONSTRAINT event_occurrence_event_id_recurrence_id_key ON event_occurrence; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON CONSTRAINT event_occurrence_event_id_recurrence_id_key ON vibetype.event_occurrence IS 'Ensures that an event has each instance once, identified by its recurrence id, which also indexes the reference to the event.';
+
+
+--
+-- Name: event_occurrence event_occurrence_pkey; Type: CONSTRAINT; Schema: vibetype; Owner: ci
+--
+
+ALTER TABLE ONLY vibetype.event_occurrence
+    ADD CONSTRAINT event_occurrence_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: event event_pkey; Type: CONSTRAINT; Schema: vibetype; Owner: ci
 --
 
@@ -7363,6 +7551,34 @@ CREATE INDEX idx_event_name_trgm ON vibetype.event USING gin (name public.gin_tr
 --
 
 COMMENT ON INDEX vibetype.idx_event_name_trgm IS 'GIN trigram index on the name, used for prefix and typo-tolerant search fallback.';
+
+
+--
+-- Name: idx_event_occurrence_event_id_start; Type: INDEX; Schema: vibetype; Owner: ci
+--
+
+CREATE INDEX idx_event_occurrence_event_id_start ON vibetype.event_occurrence USING btree (event_id, start);
+
+
+--
+-- Name: INDEX idx_event_occurrence_event_id_start; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON INDEX vibetype.idx_event_occurrence_event_id_start IS 'B-Tree index serving the occurrences of an event ordered by start or within a date range.';
+
+
+--
+-- Name: idx_event_occurrence_start; Type: INDEX; Schema: vibetype; Owner: ci
+--
+
+CREATE INDEX idx_event_occurrence_start ON vibetype.event_occurrence USING btree (start);
+
+
+--
+-- Name: INDEX idx_event_occurrence_start; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON INDEX vibetype.idx_event_occurrence_start IS 'B-Tree index serving the occurrences of all events within a date range.';
 
 
 --
@@ -8076,6 +8292,14 @@ ALTER TABLE ONLY vibetype.event_invitation_link
 
 
 --
+-- Name: event_occurrence event_occurrence_event_id_fkey; Type: FK CONSTRAINT; Schema: vibetype; Owner: ci
+--
+
+ALTER TABLE ONLY vibetype.event_occurrence
+    ADD CONSTRAINT event_occurrence_event_id_fkey FOREIGN KEY (event_id) REFERENCES vibetype.event(id) ON DELETE CASCADE;
+
+
+--
 -- Name: event_recommendation event_recommendation_account_id_fkey; Type: FK CONSTRAINT; Schema: vibetype; Owner: ci
 --
 
@@ -8709,6 +8933,76 @@ ALTER TABLE vibetype.event_invitation_link ENABLE ROW LEVEL SECURITY;
 CREATE POLICY event_invitation_link_all ON vibetype.event_invitation_link USING ((EXISTS ( SELECT 1
    FROM vibetype.event e
   WHERE ((e.id = event_invitation_link.event_id) AND (e.created_by = ( SELECT vibetype.invoker_account_id() AS invoker_account_id))))));
+
+
+--
+-- Name: event_occurrence; Type: ROW SECURITY; Schema: vibetype; Owner: ci
+--
+
+ALTER TABLE vibetype.event_occurrence ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: event_occurrence event_occurrence_delete; Type: POLICY; Schema: vibetype; Owner: ci
+--
+
+CREATE POLICY event_occurrence_delete ON vibetype.event_occurrence FOR DELETE USING ((EXISTS ( SELECT 1
+   FROM vibetype.event e
+  WHERE ((e.id = event_occurrence.event_id) AND (e.created_by = ( SELECT vibetype.invoker_account_id() AS invoker_account_id))))));
+
+
+--
+-- Name: POLICY event_occurrence_delete ON event_occurrence; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON POLICY event_occurrence_delete ON vibetype.event_occurrence IS 'Only allows the event''s creator to remove occurrences.';
+
+
+--
+-- Name: event_occurrence event_occurrence_insert; Type: POLICY; Schema: vibetype; Owner: ci
+--
+
+CREATE POLICY event_occurrence_insert ON vibetype.event_occurrence FOR INSERT WITH CHECK ((EXISTS ( SELECT 1
+   FROM vibetype.event e
+  WHERE ((e.id = event_occurrence.event_id) AND (e.created_by = ( SELECT vibetype.invoker_account_id() AS invoker_account_id))))));
+
+
+--
+-- Name: POLICY event_occurrence_insert ON event_occurrence; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON POLICY event_occurrence_insert ON vibetype.event_occurrence IS 'Only allows the event''s creator to add occurrences.';
+
+
+--
+-- Name: event_occurrence event_occurrence_select; Type: POLICY; Schema: vibetype; Owner: ci
+--
+
+CREATE POLICY event_occurrence_select ON vibetype.event_occurrence FOR SELECT USING ((EXISTS ( SELECT 1
+   FROM vibetype.event e
+  WHERE (e.id = event_occurrence.event_id))));
+
+
+--
+-- Name: POLICY event_occurrence_select ON event_occurrence; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON POLICY event_occurrence_select ON vibetype.event_occurrence IS 'Displays the occurrences of every event that the event policies display.';
+
+
+--
+-- Name: event_occurrence event_occurrence_update; Type: POLICY; Schema: vibetype; Owner: ci
+--
+
+CREATE POLICY event_occurrence_update ON vibetype.event_occurrence FOR UPDATE USING ((EXISTS ( SELECT 1
+   FROM vibetype.event e
+  WHERE ((e.id = event_occurrence.event_id) AND (e.created_by = ( SELECT vibetype.invoker_account_id() AS invoker_account_id))))));
+
+
+--
+-- Name: POLICY event_occurrence_update ON event_occurrence; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON POLICY event_occurrence_update ON vibetype.event_occurrence IS 'Only allows the event''s creator to change occurrences.';
 
 
 --
@@ -9600,6 +9894,27 @@ GRANT INSERT(created_by),UPDATE(created_by) ON TABLE vibetype.event TO vibetype_
 
 
 --
+-- Name: COLUMN event.recurrence_dates; Type: ACL; Schema: vibetype; Owner: ci
+--
+
+GRANT INSERT(recurrence_dates),UPDATE(recurrence_dates) ON TABLE vibetype.event TO vibetype_account;
+
+
+--
+-- Name: COLUMN event.recurrence_exception_dates; Type: ACL; Schema: vibetype; Owner: ci
+--
+
+GRANT INSERT(recurrence_exception_dates),UPDATE(recurrence_exception_dates) ON TABLE vibetype.event TO vibetype_account;
+
+
+--
+-- Name: COLUMN event.recurrence_rule; Type: ACL; Schema: vibetype; Owner: ci
+--
+
+GRANT INSERT(recurrence_rule),UPDATE(recurrence_rule) ON TABLE vibetype.event TO vibetype_account;
+
+
+--
 -- Name: FUNCTION event_by_attendance_id(attendance_id uuid); Type: ACL; Schema: vibetype; Owner: ci
 --
 
@@ -10250,6 +10565,49 @@ GRANT SELECT,DELETE ON TABLE vibetype.event_invitation_link TO vibetype_account;
 --
 
 GRANT INSERT(event_id) ON TABLE vibetype.event_invitation_link TO vibetype_account;
+
+
+--
+-- Name: TABLE event_occurrence; Type: ACL; Schema: vibetype; Owner: ci
+--
+
+GRANT SELECT ON TABLE vibetype.event_occurrence TO vibetype_anonymous;
+GRANT SELECT,DELETE ON TABLE vibetype.event_occurrence TO vibetype_account;
+
+
+--
+-- Name: COLUMN event_occurrence."end"; Type: ACL; Schema: vibetype; Owner: ci
+--
+
+GRANT INSERT("end"),UPDATE("end") ON TABLE vibetype.event_occurrence TO vibetype_account;
+
+
+--
+-- Name: COLUMN event_occurrence.event_id; Type: ACL; Schema: vibetype; Owner: ci
+--
+
+GRANT INSERT(event_id) ON TABLE vibetype.event_occurrence TO vibetype_account;
+
+
+--
+-- Name: COLUMN event_occurrence.is_cancelled; Type: ACL; Schema: vibetype; Owner: ci
+--
+
+GRANT INSERT(is_cancelled),UPDATE(is_cancelled) ON TABLE vibetype.event_occurrence TO vibetype_account;
+
+
+--
+-- Name: COLUMN event_occurrence.recurrence_id; Type: ACL; Schema: vibetype; Owner: ci
+--
+
+GRANT INSERT(recurrence_id) ON TABLE vibetype.event_occurrence TO vibetype_account;
+
+
+--
+-- Name: COLUMN event_occurrence.start; Type: ACL; Schema: vibetype; Owner: ci
+--
+
+GRANT INSERT(start),UPDATE(start) ON TABLE vibetype.event_occurrence TO vibetype_account;
 
 
 --
