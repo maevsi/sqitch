@@ -1793,7 +1793,8 @@ COMMENT ON COLUMN vibetype.event.time_zone IS 'The time zone in which the event 
 -- Name: COLUMN event.url; Type: COMMENT; Schema: vibetype; Owner: ci
 --
 
-COMMENT ON COLUMN vibetype.event.url IS 'The event''s unified resource locator. Must start with "https://" and not exceed 2,000 characters.';
+COMMENT ON COLUMN vibetype.event.url IS '@deprecated Use urls instead.
+The event''s unified resource locator. Must start with "https://" and not exceed 2,000 characters.';
 
 
 --

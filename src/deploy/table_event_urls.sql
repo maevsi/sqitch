@@ -38,6 +38,9 @@ COMMENT ON CONSTRAINT event_urls_cardinality_check ON vibetype.event IS 'Limits 
 COMMENT ON CONSTRAINT event_urls_valid_check ON vibetype.event IS 'Ensures that every URL of an event starts with "https://" and does not exceed 2,000 characters.';
 COMMENT ON CONSTRAINT event_urls_distinct_check ON vibetype.event IS 'Ensures that an event does not list the same URL twice.';
 
+-- `urls` supersedes the single `url`, which stays writable for existing clients but is deprecated in the API.
+COMMENT ON COLUMN vibetype.event.url IS E'@deprecated Use urls instead.\nThe event''s unified resource locator. Must start with "https://" and not exceed 2,000 characters.';
+
 -- Existing events keep their single link as the first entry.
 UPDATE vibetype.event SET urls = ARRAY[url] WHERE url IS NOT NULL;
 
