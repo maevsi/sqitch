@@ -683,6 +683,7 @@ CREATE TABLE vibetype.account (
     username text NOT NULL COLLATE pg_catalog.unicode,
     display_name text,
     is_discoverable boolean DEFAULT false NOT NULL,
+    email_address_verified boolean DEFAULT false NOT NULL,
     CONSTRAINT account_description_check CHECK ((char_length(description) <= 1000)),
     CONSTRAINT account_display_name_check CHECK (((char_length(display_name) > 0) AND (char_length(display_name) <= 100))),
     CONSTRAINT account_imprint_url_check CHECK (((char_length(imprint_url) <= 2000) AND (imprint_url ~ '^https://[^[:space:]]+$'::text))),
@@ -742,6 +743,14 @@ COMMENT ON COLUMN vibetype.account.display_name IS 'The account''s display name,
 --
 
 COMMENT ON COLUMN vibetype.account.is_discoverable IS 'Whether signed-out visitors and search engines may find the account, through account search and the sitemap. Signed-in accounts find every account they are not blocked from regardless. Opening the account by its username works either way.';
+
+
+--
+-- Name: COLUMN account.email_address_verified; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON COLUMN vibetype.account.email_address_verified IS '@behavior -*
+Whether the account''s email address is verified, kept in sync from `vibetype_private.account` so that the `account_select` policy checks the row itself.';
 
 
 --
@@ -3380,29 +3389,6 @@ COMMENT ON FUNCTION vibetype_private.account_block_ids() IS 'Returns all account
 
 
 --
--- Name: account_unverified_ids(); Type: FUNCTION; Schema: vibetype_private; Owner: ci
---
-
-CREATE FUNCTION vibetype_private.account_unverified_ids() RETURNS uuid[]
-    LANGUAGE sql STABLE STRICT SECURITY DEFINER
-    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
-    AS $$
-  SELECT COALESCE(array_agg(id), ARRAY[]::UUID[])
-  FROM vibetype_private.account
-  WHERE email_address_verification IS NOT NULL;
-$$;
-
-
-ALTER FUNCTION vibetype_private.account_unverified_ids() OWNER TO ci;
-
---
--- Name: FUNCTION account_unverified_ids(); Type: COMMENT; Schema: vibetype_private; Owner: ci
---
-
-COMMENT ON FUNCTION vibetype_private.account_unverified_ids() IS 'Returns the ids of all accounts whose email address is not verified.';
-
-
---
 -- Name: adjust_audit_log_id_seq(); Type: FUNCTION; Schema: vibetype_private; Owner: ci
 --
 
@@ -3730,6 +3716,33 @@ ALTER FUNCTION vibetype_private.trigger_account_email_address_verification_valid
 --
 
 COMMENT ON FUNCTION vibetype_private.trigger_account_email_address_verification_valid_until() IS 'Sets the valid until column of the email address verification to its default value.';
+
+
+--
+-- Name: trigger_account_email_address_verified(); Type: FUNCTION; Schema: vibetype_private; Owner: ci
+--
+
+CREATE FUNCTION vibetype_private.trigger_account_email_address_verified() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+BEGIN
+  UPDATE vibetype.account
+  SET email_address_verified = NEW.email_address_verification IS NULL
+  WHERE id = NEW.id;
+
+  RETURN NULL;
+END;
+$$;
+
+
+ALTER FUNCTION vibetype_private.trigger_account_email_address_verified() OWNER TO ci;
+
+--
+-- Name: FUNCTION trigger_account_email_address_verified(); Type: COMMENT; Schema: vibetype_private; Owner: ci
+--
+
+COMMENT ON FUNCTION vibetype_private.trigger_account_email_address_verified() IS 'Copies whether an account''s email address is verified to `vibetype.account.email_address_verified`.';
 
 
 --
@@ -7846,6 +7859,13 @@ CREATE TRIGGER email_address_verification BEFORE INSERT OR UPDATE OF email_addre
 
 
 --
+-- Name: account email_address_verified; Type: TRIGGER; Schema: vibetype_private; Owner: ci
+--
+
+CREATE TRIGGER email_address_verified AFTER UPDATE OF email_address_verification ON vibetype_private.account FOR EACH ROW WHEN ((old.email_address_verification IS DISTINCT FROM new.email_address_verification)) EXECUTE FUNCTION vibetype_private.trigger_account_email_address_verified();
+
+
+--
 -- Name: account password_reset_verification; Type: TRIGGER; Schema: vibetype_private; Owner: ci
 --
 
@@ -8379,7 +8399,7 @@ CREATE POLICY account_block_all ON vibetype.account_block USING ((created_by = v
 
 CREATE POLICY account_select ON vibetype.account FOR SELECT USING (((NOT (EXISTS ( SELECT 1
    FROM unnest(( SELECT vibetype_private.account_block_ids() AS account_block_ids)) b(b)
-  WHERE (b.b = account.id)))) AND (NOT (id IN ( SELECT unnest(vibetype_private.account_unverified_ids()) AS unnest)))));
+  WHERE (b.b = account.id)))) AND email_address_verified));
 
 
 --
@@ -9930,15 +9950,6 @@ GRANT ALL ON FUNCTION vibetype_private.account_block_ids() TO vibetype_anonymous
 
 
 --
--- Name: FUNCTION account_unverified_ids(); Type: ACL; Schema: vibetype_private; Owner: ci
---
-
-REVOKE ALL ON FUNCTION vibetype_private.account_unverified_ids() FROM PUBLIC;
-GRANT ALL ON FUNCTION vibetype_private.account_unverified_ids() TO vibetype_account;
-GRANT ALL ON FUNCTION vibetype_private.account_unverified_ids() TO vibetype_anonymous;
-
-
---
 -- Name: FUNCTION adjust_audit_log_id_seq(); Type: ACL; Schema: vibetype_private; Owner: ci
 --
 
@@ -10031,6 +10042,13 @@ REVOKE ALL ON FUNCTION vibetype_private.rate_limit_key(identifier text) FROM PUB
 
 REVOKE ALL ON FUNCTION vibetype_private.trigger_account_email_address_verification_valid_until() FROM PUBLIC;
 GRANT ALL ON FUNCTION vibetype_private.trigger_account_email_address_verification_valid_until() TO vibetype_account;
+
+
+--
+-- Name: FUNCTION trigger_account_email_address_verified(); Type: ACL; Schema: vibetype_private; Owner: ci
+--
+
+REVOKE ALL ON FUNCTION vibetype_private.trigger_account_email_address_verified() FROM PUBLIC;
 
 
 --

@@ -251,6 +251,17 @@ BEGIN
 
   DROP TABLE _benchmark_skewed_accounts;
 
+  -- As in production, nearly all accounts are verified, here through the trigger that keeps `vibetype.account.email_address_verified` in sync, plus a backlog of abandoned registrations.
+  UPDATE vibetype_private.account SET email_address_verification = NULL WHERE email_address_verification IS NOT NULL;
+
+  INSERT INTO vibetype_private.account (id, birth_date, email_address, password_hash, last_activity)
+    SELECT md5('benchmark-unverified-account-' || i)::UUID, '1990-01-01'::DATE, 'benchmark-unverified-' || i || '@example.test', _password_hash, '1970-01-01 00:00:00'::timestamp
+    FROM generate_series(1, 200) AS i;
+
+  INSERT INTO vibetype.account (id, username)
+    SELECT md5('benchmark-unverified-account-' || i)::UUID, 'benchmark-unverified-user-' || i
+    FROM generate_series(1, 200) AS i;
+
   -- benchmark-organizer-large: 500 events (every 5th has a guest limit, every 10th is nearly full).
   INSERT INTO vibetype.event (id, name, slug, visibility, start, "end", guest_count_maximum, created_by, description, language, time_zone)
     SELECT
