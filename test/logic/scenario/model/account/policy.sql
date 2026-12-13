@@ -45,6 +45,28 @@ BEGIN
 END $$;
 ROLLBACK TO SAVEPOINT account_select_block_blocked;
 
+SAVEPOINT account_select_unverified;
+DO $$
+DECLARE
+  accountA UUID;
+  accountB UUID;
+BEGIN
+  accountA := vibetype_test.account_registration_verified('a', 'a@example.com');
+  PERFORM vibetype.account_registration('1970-01-01', 'b@example.com', 'en', vibetype_test.legal_term_select_by_singleton(), 'password', 'b');
+  accountB := vibetype_test.account_select_by_email_address('b@example.com');
+
+  PERFORM vibetype_test.account_test('unverified account not visible to user', accountA, accountB, false);
+
+  PERFORM vibetype_test.invoker_set(accountA);
+
+  IF EXISTS (SELECT 1 FROM vibetype.account_search('b')) THEN
+    RAISE EXCEPTION 'Test failed: unverified account found by search';
+  END IF;
+
+  PERFORM vibetype_test.invoker_set_previous();
+END $$;
+ROLLBACK TO SAVEPOINT account_select_unverified;
+
 SAVEPOINT account_update_imprint_valid;
 DO $$
 DECLARE

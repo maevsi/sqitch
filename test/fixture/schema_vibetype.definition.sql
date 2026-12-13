@@ -3380,6 +3380,29 @@ COMMENT ON FUNCTION vibetype_private.account_block_ids() IS 'Returns all account
 
 
 --
+-- Name: account_unverified_ids(); Type: FUNCTION; Schema: vibetype_private; Owner: ci
+--
+
+CREATE FUNCTION vibetype_private.account_unverified_ids() RETURNS uuid[]
+    LANGUAGE sql STABLE STRICT SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+  SELECT COALESCE(array_agg(id), ARRAY[]::UUID[])
+  FROM vibetype_private.account
+  WHERE email_address_verification IS NOT NULL;
+$$;
+
+
+ALTER FUNCTION vibetype_private.account_unverified_ids() OWNER TO ci;
+
+--
+-- Name: FUNCTION account_unverified_ids(); Type: COMMENT; Schema: vibetype_private; Owner: ci
+--
+
+COMMENT ON FUNCTION vibetype_private.account_unverified_ids() IS 'Returns the ids of all accounts whose email address is not verified.';
+
+
+--
 -- Name: adjust_audit_log_id_seq(); Type: FUNCTION; Schema: vibetype_private; Owner: ci
 --
 
@@ -8354,9 +8377,9 @@ CREATE POLICY account_block_all ON vibetype.account_block USING ((created_by = v
 -- Name: account account_select; Type: POLICY; Schema: vibetype; Owner: ci
 --
 
-CREATE POLICY account_select ON vibetype.account FOR SELECT USING ((NOT (EXISTS ( SELECT 1
+CREATE POLICY account_select ON vibetype.account FOR SELECT USING (((NOT (EXISTS ( SELECT 1
    FROM unnest(( SELECT vibetype_private.account_block_ids() AS account_block_ids)) b(b)
-  WHERE (b.b = account.id)))));
+  WHERE (b.b = account.id)))) AND (NOT (id IN ( SELECT unnest(vibetype_private.account_unverified_ids()) AS unnest)))));
 
 
 --
@@ -9904,6 +9927,15 @@ GRANT ALL ON FUNCTION vibetype.trigger_upload_insert() TO vibetype_account;
 REVOKE ALL ON FUNCTION vibetype_private.account_block_ids() FROM PUBLIC;
 GRANT ALL ON FUNCTION vibetype_private.account_block_ids() TO vibetype_account;
 GRANT ALL ON FUNCTION vibetype_private.account_block_ids() TO vibetype_anonymous;
+
+
+--
+-- Name: FUNCTION account_unverified_ids(); Type: ACL; Schema: vibetype_private; Owner: ci
+--
+
+REVOKE ALL ON FUNCTION vibetype_private.account_unverified_ids() FROM PUBLIC;
+GRANT ALL ON FUNCTION vibetype_private.account_unverified_ids() TO vibetype_account;
+GRANT ALL ON FUNCTION vibetype_private.account_unverified_ids() TO vibetype_anonymous;
 
 
 --
