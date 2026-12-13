@@ -138,6 +138,113 @@ BEGIN
 END $$;
 ROLLBACK TO SAVEPOINT email_uniqueness_case_insensitive;
 
+SAVEPOINT expired_email_address_replaced;
+DO $$
+DECLARE
+  _legal_term_id UUID;
+BEGIN
+  _legal_term_id := vibetype_test.legal_term_select_by_singleton();
+  PERFORM vibetype.account_registration('1970-01-01', 'expired@example.com', 'en', _legal_term_id, 'password', 'expired-squatter');
+  PERFORM vibetype_test.account_email_address_verification_expire(vibetype_test.account_select_by_email_address('expired@example.com'));
+  PERFORM vibetype.account_registration('1970-01-01', 'Expired@Example.com', 'en', _legal_term_id, 'password', 'expired-owner');
+
+  IF EXISTS (SELECT 1 FROM vibetype.account WHERE username = 'expired-squatter') THEN
+    RAISE EXCEPTION 'Test failed: the expired unverified account should have been replaced';
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM vibetype.account WHERE username = 'expired-owner') THEN
+    RAISE EXCEPTION 'Test failed: the registration should have created an account';
+  END IF;
+
+  IF vibetype_test.account_count_by_email_address_lower('expired@example.com') <> 1 THEN
+    RAISE EXCEPTION 'Test failed: exactly one account should hold the email address';
+  END IF;
+END $$;
+ROLLBACK TO SAVEPOINT expired_email_address_replaced;
+
+SAVEPOINT expired_username_freed;
+DO $$
+DECLARE
+  _legal_term_id UUID;
+BEGIN
+  _legal_term_id := vibetype_test.legal_term_select_by_singleton();
+  PERFORM vibetype.account_registration('1970-01-01', 'expired-a@example.com', 'en', _legal_term_id, 'password', 'expired-username');
+  PERFORM vibetype_test.account_email_address_verification_expire(vibetype_test.account_select_by_email_address('expired-a@example.com'));
+  PERFORM vibetype.account_registration('1970-01-01', 'expired-b@example.com', 'en', _legal_term_id, 'password', 'Expired-Username');
+
+  IF vibetype_test.account_count_by_email_address_lower('expired-a@example.com') <> 0 THEN
+    RAISE EXCEPTION 'Test failed: the expired unverified account should have been replaced';
+  END IF;
+
+  IF vibetype_test.account_count_by_email_address_lower('expired-b@example.com') <> 1 THEN
+    RAISE EXCEPTION 'Test failed: the registration should have taken over the username';
+  END IF;
+END $$;
+ROLLBACK TO SAVEPOINT expired_username_freed;
+
+SAVEPOINT unexpired_kept;
+DO $$
+DECLARE
+  _legal_term_id UUID;
+BEGIN
+  _legal_term_id := vibetype_test.legal_term_select_by_singleton();
+  PERFORM vibetype.account_registration('1970-01-01', 'unexpired@example.com', 'en', _legal_term_id, 'password', 'unexpired-first');
+  PERFORM vibetype.account_registration('1970-01-01', 'unexpired@example.com', 'en', _legal_term_id, 'password', 'unexpired-second');
+
+  IF NOT EXISTS (SELECT 1 FROM vibetype.account WHERE username = 'unexpired-first') OR EXISTS (SELECT 1 FROM vibetype.account WHERE username = 'unexpired-second') THEN
+    RAISE EXCEPTION 'Test failed: an unverified account with a valid verification should be kept';
+  END IF;
+END $$;
+ROLLBACK TO SAVEPOINT unexpired_kept;
+
+SAVEPOINT verified_kept;
+DO $$
+DECLARE
+  _account_id UUID;
+  _legal_term_id UUID;
+BEGIN
+  _legal_term_id := vibetype_test.legal_term_select_by_singleton();
+  _account_id := vibetype_test.account_registration_verified('verified-first', 'verified@example.com');
+  PERFORM vibetype_test.account_email_address_verification_expire(_account_id);
+  PERFORM vibetype.account_registration('1970-01-01', 'verified@example.com', 'en', _legal_term_id, 'password', 'verified-second');
+
+  IF NOT EXISTS (SELECT 1 FROM vibetype.account WHERE username = 'verified-first') OR EXISTS (SELECT 1 FROM vibetype.account WHERE username = 'verified-second') THEN
+    RAISE EXCEPTION 'Test failed: a verified account should be kept';
+  END IF;
+END $$;
+ROLLBACK TO SAVEPOINT verified_kept;
+
+SAVEPOINT expired_contact_unlinked;
+DO $$
+DECLARE
+  _account_id UUID;
+  _contact_account_id UUID;
+  _contact_id UUID;
+  _legal_term_id UUID;
+BEGIN
+  _legal_term_id := vibetype_test.legal_term_select_by_singleton();
+  _account_id := vibetype_test.account_registration_verified('expired-contact-creator', 'expired-contact-creator@example.com');
+  PERFORM vibetype.account_registration('1970-01-01', 'expired-contact@example.com', 'en', _legal_term_id, 'password', 'expired-contact');
+  _contact_id := vibetype_test.contact_create(_account_id, 'expired-contact@example.com');
+  PERFORM vibetype_test.account_email_address_verification_expire(vibetype_test.account_select_by_email_address('expired-contact@example.com'));
+  PERFORM vibetype.account_registration('1970-01-01', 'expired-contact@example.com', 'en', _legal_term_id, 'password', 'expired-contact-owner');
+
+  PERFORM vibetype_test.invoker_set(_account_id);
+
+  SELECT account_id INTO _contact_account_id FROM vibetype.contact WHERE id = _contact_id;
+
+  IF NOT FOUND OR _contact_account_id IS NOT NULL THEN
+    RAISE EXCEPTION 'Test failed: another account''s contact should be kept and unlinked from the replaced account';
+  END IF;
+
+  PERFORM vibetype_test.invoker_set_previous();
+
+  IF NOT EXISTS (SELECT 1 FROM vibetype.account WHERE username = 'expired-contact-owner') THEN
+    RAISE EXCEPTION 'Test failed: the registration should have created an account';
+  END IF;
+END $$;
+ROLLBACK TO SAVEPOINT expired_contact_unlinked;
+
 SAVEPOINT username_null;
 DO $$
 DECLARE

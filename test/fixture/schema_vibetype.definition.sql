@@ -525,6 +525,8 @@ DECLARE
   _new_account_private vibetype_private.account;
   _new_account_public vibetype.account;
   _new_account_notify RECORD;
+  _expired_account_id UUID;
+  _invoker TEXT := current_setting('jwt.claims.sub', true);
 BEGIN
   IF account_registration.birth_date > CURRENT_DATE - INTERVAL '18 years' THEN
     RAISE EXCEPTION 'The birth date must be at least 18 years in the past'
@@ -534,6 +536,26 @@ BEGIN
   IF (char_length(account_registration.password) < 8) THEN
     RAISE 'Password too short!' USING ERRCODE = 'VTPLL';
   END IF;
+
+  -- Nobody can sign in to an unverified account, so once its verification expired it would only keep its email address and username from their owners.
+  FOR _expired_account_id IN
+    SELECT account_private.id
+    FROM vibetype_private.account account_private
+    JOIN vibetype.account account_public ON account_public.id = account_private.id
+    WHERE account_private.email_address_verification IS NOT NULL
+      AND account_private.email_address_verification_valid_until < CURRENT_TIMESTAMP
+      AND (
+        lower(account_private.email_address) = lower(account_registration.email_address)
+        OR lower(account_public.username) = lower(account_registration.username)
+      )
+  LOOP
+    -- Deletes as `account_delete` does, invoked as the expired account, as the contact trigger refuses to unlink other accounts' contacts from it without an invoker.
+    PERFORM set_config('jwt.claims.sub', _expired_account_id::TEXT, true);
+    DELETE FROM vibetype.contact WHERE created_by = _expired_account_id AND account_id = _expired_account_id;
+    DELETE FROM vibetype.contact WHERE account_id = _expired_account_id AND email_addresses IS NULL AND phone_number IS NULL;
+    DELETE FROM vibetype_private.account WHERE account.id = _expired_account_id;
+    PERFORM set_config('jwt.claims.sub', COALESCE(_invoker, ''), true);
+  END LOOP;
 
   IF (EXISTS (SELECT 1 FROM vibetype.account WHERE lower(account.username) = lower(account_registration.username))) THEN
     RAISE 'An account with this username already exists!' USING ERRCODE = 'VTAUV';
@@ -586,6 +608,8 @@ ALTER FUNCTION vibetype.account_registration(birth_date date, email_address text
 
 COMMENT ON FUNCTION vibetype.account_registration(birth_date date, email_address text, language text, legal_term_id uuid, password text, username text, time_zone text) IS '@turnstileProtected
 Creates a contact and registers an account referencing it.
+
+An unverified account whose email address verification expired is replaced when its email address or username is registered again.
 
 Error codes:
 - **VTBDA** when the birth date is not at least 18 years old.
