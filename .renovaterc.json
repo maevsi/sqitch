@@ -10,5 +10,5 @@
       ]
     }
   ],
-  "extends": ["github>dargmuesli/renovate-config#1.6.3"]
+  "extends": ["github>dargmuesli/renovate-config#1.7.0"]
 }
