@@ -195,3 +195,15 @@ RETURNS VOID
 $$;
 
 GRANT EXECUTE ON FUNCTION vibetype_test.account_email_address_verification_expire(UUID) TO vibetype_account;
+
+
+-- Reads past the `account_select` policy, which hides accounts with an unverified email address.
+CREATE OR REPLACE FUNCTION vibetype_test.account_id_select_by_username(_username TEXT)
+RETURNS UUID
+    LANGUAGE sql STABLE STRICT SECURITY DEFINER
+    SET search_path = pg_catalog, public, pg_temp
+    AS $$
+  SELECT id FROM vibetype.account WHERE username = _username;
+$$;
+
+GRANT EXECUTE ON FUNCTION vibetype_test.account_id_select_by_username(TEXT) TO vibetype_account;

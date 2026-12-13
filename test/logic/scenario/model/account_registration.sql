@@ -132,7 +132,7 @@ BEGIN
     RAISE EXCEPTION 'Test failed: an email address differing only in case should not have created a second account';
   END IF;
 
-  IF EXISTS (SELECT 1 FROM vibetype.account WHERE username = 'username-erent') THEN
+  IF vibetype_test.account_id_select_by_username('username-erent') IS NOT NULL THEN
     RAISE EXCEPTION 'Test failed: the duplicate registration should have returned silently';
   END IF;
 END $$;
@@ -148,11 +148,11 @@ BEGIN
   PERFORM vibetype_test.account_email_address_verification_expire(vibetype_test.account_select_by_email_address('expired@example.com'));
   PERFORM vibetype.account_registration('1970-01-01', 'Expired@Example.com', 'en', _legal_term_id, 'password', 'expired-owner');
 
-  IF EXISTS (SELECT 1 FROM vibetype.account WHERE username = 'expired-squatter') THEN
+  IF vibetype_test.account_id_select_by_username('expired-squatter') IS NOT NULL THEN
     RAISE EXCEPTION 'Test failed: the expired unverified account should have been replaced';
   END IF;
 
-  IF NOT EXISTS (SELECT 1 FROM vibetype.account WHERE username = 'expired-owner') THEN
+  IF vibetype_test.account_id_select_by_username('expired-owner') IS NULL THEN
     RAISE EXCEPTION 'Test failed: the registration should have created an account';
   END IF;
 
@@ -191,7 +191,7 @@ BEGIN
   PERFORM vibetype.account_registration('1970-01-01', 'unexpired@example.com', 'en', _legal_term_id, 'password', 'unexpired-first');
   PERFORM vibetype.account_registration('1970-01-01', 'unexpired@example.com', 'en', _legal_term_id, 'password', 'unexpired-second');
 
-  IF NOT EXISTS (SELECT 1 FROM vibetype.account WHERE username = 'unexpired-first') OR EXISTS (SELECT 1 FROM vibetype.account WHERE username = 'unexpired-second') THEN
+  IF vibetype_test.account_id_select_by_username('unexpired-first') IS NULL OR vibetype_test.account_id_select_by_username('unexpired-second') IS NOT NULL THEN
     RAISE EXCEPTION 'Test failed: an unverified account with a valid verification should be kept';
   END IF;
 END $$;
@@ -208,7 +208,7 @@ BEGIN
   PERFORM vibetype_test.account_email_address_verification_expire(_account_id);
   PERFORM vibetype.account_registration('1970-01-01', 'verified@example.com', 'en', _legal_term_id, 'password', 'verified-second');
 
-  IF NOT EXISTS (SELECT 1 FROM vibetype.account WHERE username = 'verified-first') OR EXISTS (SELECT 1 FROM vibetype.account WHERE username = 'verified-second') THEN
+  IF vibetype_test.account_id_select_by_username('verified-first') IS NULL OR vibetype_test.account_id_select_by_username('verified-second') IS NOT NULL THEN
     RAISE EXCEPTION 'Test failed: a verified account should be kept';
   END IF;
 END $$;
@@ -239,7 +239,7 @@ BEGIN
 
   PERFORM vibetype_test.invoker_set_previous();
 
-  IF NOT EXISTS (SELECT 1 FROM vibetype.account WHERE username = 'expired-contact-owner') THEN
+  IF vibetype_test.account_id_select_by_username('expired-contact-owner') IS NULL THEN
     RAISE EXCEPTION 'Test failed: the registration should have created an account';
   END IF;
 END $$;
@@ -280,9 +280,7 @@ BEGIN
   _legal_term_id := vibetype_test.legal_term_select_by_singleton();
   PERFORM vibetype.account_registration('1970-01-01', 'email@example.com', 'en', _legal_term_id, 'password', 'username-8b973f');
 
-  SELECT id INTO _account_id
-  FROM vibetype.account
-  WHERE username = 'username-8b973f';
+  _account_id := vibetype_test.account_id_select_by_username('username-8b973f');
 
   PERFORM vibetype_test.invoker_set(_account_id);
 
@@ -309,7 +307,7 @@ BEGIN
   _legal_term_id := vibetype_test.legal_term_select_by_singleton();
   PERFORM vibetype.account_registration('1970-01-01', 'email@example.com', 'en', _legal_term_id, 'password', 'username-tz', 'Europe/Berlin');
 
-  IF NOT EXISTS (SELECT 1 FROM vibetype.account WHERE username = 'username-tz') THEN
+  IF vibetype_test.account_id_select_by_username('username-tz') IS NULL THEN
     RAISE EXCEPTION 'Test failed: account not created when a time zone is given';
   END IF;
 END $$;
@@ -323,7 +321,7 @@ BEGIN
   _legal_term_id := vibetype_test.legal_term_select_by_singleton();
   PERFORM vibetype.account_registration('1970-01-01', 'email@example.com', 'en', _legal_term_id, 'password', 'username-no-tz');
 
-  IF NOT EXISTS (SELECT 1 FROM vibetype.account WHERE username = 'username-no-tz') THEN
+  IF vibetype_test.account_id_select_by_username('username-no-tz') IS NULL THEN
     RAISE EXCEPTION 'Test failed: account not created when the time zone is omitted';
   END IF;
 END $$;
@@ -337,7 +335,7 @@ BEGIN
   _legal_term_id := vibetype_test.legal_term_select_by_singleton();
   PERFORM vibetype.account_registration('1970-01-01', 'email@example.com', 'en', _legal_term_id, 'password', 'username-null-tz', NULL);
 
-  IF EXISTS (SELECT 1 FROM vibetype.account WHERE username = 'username-null-tz') THEN
+  IF vibetype_test.account_id_select_by_username('username-null-tz') IS NOT NULL THEN
     RAISE EXCEPTION 'Test failed: account created despite an explicit NULL time zone (function is STRICT)';
   END IF;
 END $$;
@@ -352,9 +350,7 @@ BEGIN
   _legal_term_id := vibetype_test.legal_term_select_by_singleton();
   PERFORM vibetype.account_registration('1970-01-01', 'email@example.com', 'de', _legal_term_id, 'password', 'username-lang-de');
 
-  SELECT id INTO _account_id
-  FROM vibetype.account
-  WHERE username = 'username-lang-de';
+  _account_id := vibetype_test.account_id_select_by_username('username-lang-de');
 
   PERFORM vibetype_test.invoker_set(_account_id);
 
@@ -380,9 +376,7 @@ BEGIN
   _legal_term_id := vibetype_test.legal_term_select_by_singleton();
   PERFORM vibetype.account_registration('1970-01-01', 'email@example.com', 'fr', _legal_term_id, 'password', 'username-lang-fr');
 
-  SELECT id INTO _account_id
-  FROM vibetype.account
-  WHERE username = 'username-lang-fr';
+  _account_id := vibetype_test.account_id_select_by_username('username-lang-fr');
 
   PERFORM vibetype_test.invoker_set(_account_id);
 
