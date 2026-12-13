@@ -1,3 +1,9 @@
+## [15.8.0](https://github.com/maevsi/sqitch/compare/15.7.1...15.8.0) (2026-12-13)
+
+### Features
+
+* **account:** hide accounts with an unverified email address ([#490](https://github.com/maevsi/sqitch/issues/490)) ([d67f069](https://github.com/maevsi/sqitch/commit/d67f0691cc7595487291e38657f70e5f7349defe))
+
 ## [15.7.1](https://github.com/maevsi/sqitch/compare/15.7.0...15.7.1) (2026-12-13)
 
 ### Bug Fixes
