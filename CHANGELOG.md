@@ -1,3 +1,9 @@
+## [15.7.1](https://github.com/maevsi/sqitch/compare/15.7.0...15.7.1) (2026-12-13)
+
+### Bug Fixes
+
+* **account:** replace expired unverified registrations ([#489](https://github.com/maevsi/sqitch/issues/489)) ([c46983d](https://github.com/maevsi/sqitch/commit/c46983da667ce8f5a697936f900eab99178b1eff))
+
 ## [15.7.0](https://github.com/maevsi/sqitch/compare/15.6.1...15.7.0) (2026-12-12)
 
 ### Features
