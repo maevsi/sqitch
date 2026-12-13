@@ -1,3 +1,9 @@
+## [15.8.1](https://github.com/maevsi/sqitch/compare/15.8.0...15.8.1) (2026-12-13)
+
+### Performance Improvements
+
+* **account:** check email address verification on the account row ([#491](https://github.com/maevsi/sqitch/issues/491)) ([c06992d](https://github.com/maevsi/sqitch/commit/c06992d562e4f23219e2d4c6ced32780b2880759))
+
 ## [15.8.0](https://github.com/maevsi/sqitch/compare/15.7.1...15.8.0) (2026-12-13)
 
 ### Features
