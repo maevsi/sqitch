@@ -182,3 +182,16 @@ END;
 $$;
 
 GRANT EXECUTE ON FUNCTION vibetype_test.account_test(TEXT, UUID, UUID, BOOLEAN) TO vibetype_account;
+
+
+CREATE OR REPLACE FUNCTION vibetype_test.account_email_address_verification_expire(_account_id UUID)
+RETURNS VOID
+    LANGUAGE sql STRICT SECURITY DEFINER
+    SET search_path = pg_catalog, public, pg_temp
+    AS $$
+  UPDATE vibetype_private.account
+  SET email_address_verification_valid_until = CURRENT_TIMESTAMP - INTERVAL '1 second'
+  WHERE id = _account_id;
+$$;
+
+GRANT EXECUTE ON FUNCTION vibetype_test.account_email_address_verification_expire(UUID) TO vibetype_account;
