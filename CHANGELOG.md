@@ -1,3 +1,9 @@
+## [15.8.2](https://github.com/maevsi/sqitch/compare/15.8.1...15.8.2) (2026-12-14)
+
+### Bug Fixes
+
+* **deps:** update all non-major dependencies ([4dc52b6](https://github.com/maevsi/sqitch/commit/4dc52b6870d963ba4996c71125d88dd19dde5991))
+
 ## [15.8.1](https://github.com/maevsi/sqitch/compare/15.8.0...15.8.1) (2026-12-13)
 
 ### Performance Improvements
