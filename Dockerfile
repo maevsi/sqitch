@@ -5,8 +5,11 @@
 # The sqitch image ships no package manager, so tini comes from Debian.
 FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS tini
 
+# renovate: datasource=deb distro=debian depName=tini suite=trixie
+ENV TINI_VERSION="0.19.0-3+b8"
+
 RUN apt-get update \
-    && apt-get install --no-install-recommends --yes tini
+    && apt-get install --no-install-recommends --yes tini="${TINI_VERSION}"
 
 
 ##############################
@@ -39,6 +42,7 @@ COPY ./src ./
 FROM ghcr.io/maevsi/postgres:2.0.4@sha256:f19778b32d15d8a9bbe12583b4a965cb9ac6b71ff4a10b5277c8187c8f7fa0c1 AS postgres-base
 
 ENV POSTGRES_DB=ci_database
+# hadolint ignore=DL3064
 ENV POSTGRES_PASSWORD_FILE=/run/secrets/postgres-password
 ENV POSTGRES_USER=ci
 
@@ -49,40 +53,108 @@ ENV TZ=UTC
 
 WORKDIR /srv/app
 
+SHELL ["/bin/ash", "-eo", "pipefail", "-c"]
+
+# renovate: datasource=repology depName=alpine_3_24/jq
+ARG JQ_VERSION="1.8.2-r0"
+# renovate: datasource=repology depName=alpine_3_24/make
+ARG MAKE_VERSION="4.4.1-r4"
+# renovate: datasource=repology depName=alpine_3_24/perl-algorithm-backoff
+ARG PERL_ALGORITHM_BACKOFF_VERSION="0.010-r1"
+# renovate: datasource=repology depName=alpine_3_24/perl-app-cpanminus
+ARG PERL_APP_CPANMINUS_VERSION="1.7048-r0"
+# renovate: datasource=repology depName=alpine_3_24/perl-clone
+ARG PERL_CLONE_VERSION="0.50-r0"
+# renovate: datasource=repology depName=alpine_3_24/perl-datetime
+ARG PERL_DATETIME_VERSION="1.66-r1"
+# renovate: datasource=repology depName=alpine_3_24/perl-datetime-timezone
+ARG PERL_DATETIME_TIMEZONE_VERSION="2.72-r0"
+# renovate: datasource=repology depName=alpine_3_24/perl-dbd-pg
+ARG PERL_DBD_PG_VERSION="3.20.2-r0"
+# renovate: datasource=repology depName=alpine_3_24/perl-devel-stacktrace
+ARG PERL_DEVEL_STACKTRACE_VERSION="2.05-r0"
+# renovate: datasource=repology depName=alpine_3_24/perl-encode-locale
+ARG PERL_ENCODE_LOCALE_VERSION="1.05-r5"
+# renovate: datasource=repology depName=alpine_3_24/perl-file-which
+ARG PERL_FILE_WHICH_VERSION="1.27-r1"
+# renovate: datasource=repology depName=alpine_3_24/perl-hash-merge
+ARG PERL_HASH_MERGE_VERSION="0.302-r3"
+# renovate: datasource=repology depName=alpine_3_24/perl-ipc-run3
+ARG PERL_IPC_RUN3_VERSION="0.049-r1"
+# renovate: datasource=repology depName=alpine_3_24/perl-ipc-system-simple
+ARG PERL_IPC_SYSTEM_SIMPLE_VERSION="1.30-r3"
+# renovate: datasource=repology depName=alpine_3_24/perl-list-moreutils
+ARG PERL_LIST_MOREUTILS_VERSION="0.430-r1"
+# renovate: datasource=repology depName=alpine_3_24/perl-module-build
+ARG PERL_MODULE_BUILD_VERSION="0.4234-r1"
+# renovate: datasource=repology depName=alpine_3_24/perl-module-runtime
+ARG PERL_MODULE_RUNTIME_VERSION="0.018-r0"
+# renovate: datasource=repology depName=alpine_3_24/perl-moo
+ARG PERL_MOO_VERSION="2.005005-r1"
+# renovate: datasource=repology depName=alpine_3_24/perl-moox-types-mooselike
+ARG PERL_MOOX_TYPES_MOOSELIKE_VERSION="0.29-r4"
+# renovate: datasource=repology depName=alpine_3_24/perl-namespace-autoclean
+ARG PERL_NAMESPACE_AUTOCLEAN_VERSION="0.31-r0"
+# renovate: datasource=repology depName=alpine_3_24/perl-params-util
+ARG PERL_PARAMS_UTIL_VERSION="1.102-r6"
+# renovate: datasource=repology depName=alpine_3_24/perl-path-class
+ARG PERL_PATH_CLASS_VERSION="0.37-r4"
+# renovate: datasource=repology depName=alpine_3_24/perl-perlio-utf8_strict
+ARG PERL_PERLIO_UTF8_STRICT_VERSION="0.010-r4"
+# renovate: datasource=repology depName=alpine_3_24/perl-pod-parser
+ARG PERL_POD_PARSER_VERSION="1.67-r1"
+# renovate: datasource=repology depName=alpine_3_24/perl-string-shellquote
+ARG PERL_STRING_SHELLQUOTE_VERSION="1.04-r5"
+# renovate: datasource=repology depName=alpine_3_24/perl-sub-exporter
+ARG PERL_SUB_EXPORTER_VERSION="0.991-r0"
+# renovate: datasource=repology depName=alpine_3_24/perl-term-readkey
+ARG PERL_TERM_READKEY_VERSION="2.38-r12"
+# renovate: datasource=repology depName=alpine_3_24/perl-test-exception
+ARG PERL_TEST_EXCEPTION_VERSION="0.43-r4"
+# renovate: datasource=repology depName=alpine_3_24/perl-try-tiny
+ARG PERL_TRY_TINY_VERSION="0.32-r0"
+# renovate: datasource=repology depName=alpine_3_24/perl-type-tiny
+ARG PERL_TYPE_TINY_VERSION="2.010001-r0"
+# renovate: datasource=repology depName=alpine_3_24/perl-uri
+ARG PERL_URI_VERSION="5.34-r0"
+# renovate: datasource=repology depName=alpine_3_24/perl-uri-db
+ARG PERL_URI_DB_VERSION="0.23-r1"
+# renovate: datasource=repology depName=alpine_3_24/perl-yaml-tiny
+ARG PERL_YAML_TINY_VERSION="1.76-r0"
 RUN apk add --no-cache \
-    jq \
-    make \
-    perl-algorithm-backoff \
-    perl-app-cpanminus \
-    perl-clone \
-    perl-datetime \
-    perl-datetime-timezone \
-    perl-dbd-pg \
-    perl-devel-stacktrace \
-    perl-encode-locale \
-    perl-file-which \
-    perl-hash-merge \
-    perl-ipc-run3 \
-    perl-ipc-system-simple \
-    perl-list-moreutils \
-    perl-module-build \
-    perl-module-runtime \
-    perl-moo \
-    perl-moox-types-mooselike \
-    perl-namespace-autoclean \
-    perl-params-util \
-    perl-path-class \
-    perl-perlio-utf8_strict \
-    perl-pod-parser \
-    perl-string-shellquote \
-    perl-sub-exporter \
-    perl-term-readkey \
-    perl-test-exception \
-    perl-try-tiny \
-    perl-type-tiny \
-    perl-uri \
-    perl-uri-db \
-    perl-yaml-tiny \
+    jq="${JQ_VERSION}" \
+    make="${MAKE_VERSION}" \
+    perl-algorithm-backoff="${PERL_ALGORITHM_BACKOFF_VERSION}" \
+    perl-app-cpanminus="${PERL_APP_CPANMINUS_VERSION}" \
+    perl-clone="${PERL_CLONE_VERSION}" \
+    perl-datetime="${PERL_DATETIME_VERSION}" \
+    perl-datetime-timezone="${PERL_DATETIME_TIMEZONE_VERSION}" \
+    perl-dbd-pg="${PERL_DBD_PG_VERSION}" \
+    perl-devel-stacktrace="${PERL_DEVEL_STACKTRACE_VERSION}" \
+    perl-encode-locale="${PERL_ENCODE_LOCALE_VERSION}" \
+    perl-file-which="${PERL_FILE_WHICH_VERSION}" \
+    perl-hash-merge="${PERL_HASH_MERGE_VERSION}" \
+    perl-ipc-run3="${PERL_IPC_RUN3_VERSION}" \
+    perl-ipc-system-simple="${PERL_IPC_SYSTEM_SIMPLE_VERSION}" \
+    perl-list-moreutils="${PERL_LIST_MOREUTILS_VERSION}" \
+    perl-module-build="${PERL_MODULE_BUILD_VERSION}" \
+    perl-module-runtime="${PERL_MODULE_RUNTIME_VERSION}" \
+    perl-moo="${PERL_MOO_VERSION}" \
+    perl-moox-types-mooselike="${PERL_MOOX_TYPES_MOOSELIKE_VERSION}" \
+    perl-namespace-autoclean="${PERL_NAMESPACE_AUTOCLEAN_VERSION}" \
+    perl-params-util="${PERL_PARAMS_UTIL_VERSION}" \
+    perl-path-class="${PERL_PATH_CLASS_VERSION}" \
+    perl-perlio-utf8_strict="${PERL_PERLIO_UTF8_STRICT_VERSION}" \
+    perl-pod-parser="${PERL_POD_PARSER_VERSION}" \
+    perl-string-shellquote="${PERL_STRING_SHELLQUOTE_VERSION}" \
+    perl-sub-exporter="${PERL_SUB_EXPORTER_VERSION}" \
+    perl-term-readkey="${PERL_TERM_READKEY_VERSION}" \
+    perl-test-exception="${PERL_TEST_EXCEPTION_VERSION}" \
+    perl-try-tiny="${PERL_TRY_TINY_VERSION}" \
+    perl-type-tiny="${PERL_TYPE_TINY_VERSION}" \
+    perl-uri="${PERL_URI_VERSION}" \
+    perl-uri-db="${PERL_URI_DB_VERSION}" \
+    perl-yaml-tiny="${PERL_YAML_TINY_VERSION}" \
   && cpanm --notest --quiet "App::Sqitch@${SQITCH_VERSION}" \
   && rm -rf /root/.cpanm \
   && mkdir -p /run/secrets \
@@ -108,6 +180,8 @@ COPY ./test ./test
 
 ##############################
 FROM postgres-base AS test-build
+
+SHELL ["/bin/ash", "-eo", "pipefail", "-c"]
 
 RUN docker-entrypoint.sh postgres & \
   while ! pg_isready --host localhost --username ci --port 5432; do sleep 1; done \
