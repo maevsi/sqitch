@@ -1,3 +1,9 @@
+## [15.8.3](https://github.com/maevsi/sqitch/compare/15.8.2...15.8.3) (2026-12-15)
+
+### Bug Fixes
+
+* **docker:** resolve dockerfile lint findings ([#493](https://github.com/maevsi/sqitch/issues/493)) ([563ad31](https://github.com/maevsi/sqitch/commit/563ad31af2a90a3a8543bf08e1265d27c87c364d))
+
 ## [15.8.2](https://github.com/maevsi/sqitch/compare/15.8.1...15.8.2) (2026-12-14)
 
 ### Bug Fixes
