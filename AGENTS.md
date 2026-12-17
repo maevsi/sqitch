@@ -35,6 +35,12 @@ This is a PostgreSQL migration project using [Sqitch](https://sqitch.org/) for s
 - Hash passwords with `gen_salt('bf', 10)`, which `jwt_create` also expects when it decides whether to replace a hash on sign-in, and end the account's other sessions in `vibetype_private.jwt` whenever its password changes
 - Rate limit repeated attempts with the helpers `vibetype_private.rate_limit_assert`, `rate_limit_hit` and `rate_limit_clear`, which count per action and key in `vibetype_private.rate_limit`; a limited attempt raises `VTRLE` before anything else happens
 - `jwt_create` limits sign-ins per account id or, for unknown identifiers, a hash (`rate_limit_key`), and `account_password_reset_request` limits requests per email address, so known and unknown identifiers behave alike
+- Apps authenticate with the OAuth 2.0 client credentials grant: the app's id is the client id, and `app_secret_create` (callable by `app.created_by` only, replaces the secret when called again) returns the secret once and stores a bcrypt hash in `vibetype_private.app_secret`
+  - `jwt_create_app` exchanges the credentials for a one-hour `vibetype.jwt` with role `vibetype_app` and the app's id as `sub`, so no `vibetype.jwt` attribute changed; it limits attempts per client id like `jwt_create`
+  - PostGraphile verifies the signature and expiry only and never reads `vibetype_private.jwt`, so app tokens are not stored there (its `subject` is an account) and a replaced secret only stops new tokens
+  - `vibetype_app` is granted `SELECT` on a few columns of `event`, `guest`, `attendance` and `contact`, and reaches rows only through its own policies, which follow `event_app`; ending an installation ends the access at once
+  - `vibetype_app` is granted to the PostGraphile role with `INHERIT FALSE`, so requests without a token neither gain its privileges nor fall under its policies
+  - Policies without a `TO` clause apply to `vibetype_app` too and fail on functions it may not execute, and policy subqueries across tables raise `infinite recursion detected in policy`: scope read policies to `vibetype_account, vibetype_anonymous` and let the app's policies reach other tables through the `vibetype_private.app_*_ids` helpers; a test fails on a new read policy for every role
 - Use the `vibetype_private` schema for internal logic and especially protected content that should never be exposed directly
 
 ## Performance
