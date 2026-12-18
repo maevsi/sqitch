@@ -326,4 +326,25 @@ BEGIN
 END $$;
 ROLLBACK TO SAVEPOINT app_access_privileges;
 
+-- An app token's subject is an app id, so it never counts as the invoking account.
+SAVEPOINT app_access_invoker;
+DO $$
+DECLARE
+  _id UUID := gen_random_uuid();
+BEGIN
+  PERFORM set_config('jwt.claims.role', 'vibetype_app', true);
+  PERFORM set_config('jwt.claims.sub', _id::TEXT, true);
+
+  IF vibetype.invoker_account_id() IS NOT NULL THEN
+    RAISE EXCEPTION 'Test failed: an app token should yield no invoking account';
+  END IF;
+
+  PERFORM set_config('jwt.claims.role', 'vibetype_account', true);
+
+  IF vibetype.invoker_account_id() IS DISTINCT FROM _id THEN
+    RAISE EXCEPTION 'Test failed: an account token should yield its subject as the invoking account';
+  END IF;
+END $$;
+ROLLBACK TO SAVEPOINT app_access_invoker;
+
 ROLLBACK;
