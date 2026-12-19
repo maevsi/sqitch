@@ -1,6 +1,6 @@
 BEGIN;
 
--- Returns the events the invoking app is installed on.
+-- Returns the event of the installation the token was issued for.
 -- Needs SECURITY DEFINER to read `event_app`, whose policy evaluates the event policies, which are out of the app's reach.
 CREATE FUNCTION vibetype_private.app_event_ids() RETURNS SETOF UUID
     LANGUAGE sql STABLE STRICT SECURITY DEFINER
@@ -8,12 +8,12 @@ CREATE FUNCTION vibetype_private.app_event_ids() RETURNS SETOF UUID
     AS $$
   SELECT event_app.event_id
   FROM vibetype.event_app
-  WHERE event_app.app_id = NULLIF(current_setting('jwt.claims.sub', true), '')::UUID;
+  WHERE event_app.id = NULLIF(current_setting('jwt.claims.sub', true), '')::UUID;
 $$;
 
-COMMENT ON FUNCTION vibetype_private.app_event_ids() IS 'Returns the ids of the events the app that the token''s subject refers to is installed on.';
+COMMENT ON FUNCTION vibetype_private.app_event_ids() IS 'Returns the id of the event of the installation that the token''s subject refers to.';
 
--- Returns the guests of those events.
+-- Returns the guests of that event.
 -- Needs SECURITY DEFINER, as policies that read the guests while the guest policies read the contacts would recurse.
 CREATE FUNCTION vibetype_private.app_guest_ids() RETURNS SETOF UUID
     LANGUAGE sql STABLE STRICT SECURITY DEFINER
@@ -24,7 +24,7 @@ CREATE FUNCTION vibetype_private.app_guest_ids() RETURNS SETOF UUID
   WHERE guest.event_id IN (SELECT vibetype_private.app_event_ids());
 $$;
 
-COMMENT ON FUNCTION vibetype_private.app_guest_ids() IS 'Returns the ids of the guests of the events the app that the token''s subject refers to is installed on.';
+COMMENT ON FUNCTION vibetype_private.app_guest_ids() IS 'Returns the ids of the guests of the event of the installation that the token''s subject refers to.';
 
 -- Returns the contacts of those guests, under the same condition.
 CREATE FUNCTION vibetype_private.app_contact_ids() RETURNS SETOF UUID
@@ -36,7 +36,7 @@ CREATE FUNCTION vibetype_private.app_contact_ids() RETURNS SETOF UUID
   WHERE guest.event_id IN (SELECT vibetype_private.app_event_ids());
 $$;
 
-COMMENT ON FUNCTION vibetype_private.app_contact_ids() IS 'Returns the ids of the contacts of the guests of the events the app that the token''s subject refers to is installed on.';
+COMMENT ON FUNCTION vibetype_private.app_contact_ids() IS 'Returns the ids of the contacts of the guests of the event of the installation that the token''s subject refers to.';
 
 GRANT EXECUTE ON FUNCTION vibetype_private.app_event_ids() TO vibetype_app;
 GRANT EXECUTE ON FUNCTION vibetype_private.app_guest_ids() TO vibetype_app;

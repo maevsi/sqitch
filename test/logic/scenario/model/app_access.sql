@@ -9,7 +9,8 @@ DECLARE
   _account_id UUID;
   _app_id UUID;
   _app_other_id UUID;
-  _app_without_id UUID;
+  _installation_1 UUID;
+  _installation_2 UUID;
   _attendance_1 UUID;
   _attendance_2 UUID;
   _attendance_3 UUID;
@@ -53,20 +54,21 @@ BEGIN
 
   _app_id := vibetype_test.app_create(_account_id, 'App');
   _app_other_id := vibetype_test.app_create(_account_id, 'App other');
-  _app_without_id := vibetype_test.app_create(_account_id, 'App without');
-  PERFORM vibetype_test.app_install(_app_id, _event_1, _account_id);
-  PERFORM vibetype_test.app_install(_app_other_id, _event_2, _account_id);
+  _installation_1 := vibetype_test.app_install(_app_id, _event_1, _account_id);
+  _installation_2 := vibetype_test.app_install(_app_other_id, _event_2, _account_id);
+  -- A second installation of the same app stays out of reach of the first one's token.
+  PERFORM vibetype_test.app_install(_app_id, _event_3, _account_id);
 
   PERFORM vibetype_test.invoker_set(_account_id);
   _secret := vibetype.app_secret_create(_app_id);
   PERFORM vibetype_test.invoker_set_previous();
 
-  _jwt := vibetype.jwt_create_app(_app_id, _secret);
+  _jwt := vibetype.jwt_create_app(_app_id, _secret, _installation_1);
 
   PERFORM vibetype_test.invoker_set_app(_jwt.sub);
 
   IF (SELECT array_agg(id) FROM vibetype.event) IS DISTINCT FROM ARRAY[_event_1] THEN
-    RAISE EXCEPTION 'Test failed: the app should read exactly its installed event';
+    RAISE EXCEPTION 'Test failed: the token should read exactly the event of its installation';
   END IF;
 
   IF (SELECT array_agg(id) FROM vibetype.guest) IS DISTINCT FROM ARRAY[_guest_1] THEN
@@ -91,8 +93,8 @@ BEGIN
 
   PERFORM vibetype_test.invoker_set_previous();
 
-  -- Another app sees its own event only, and an app without installations nothing.
-  PERFORM vibetype_test.invoker_set_app(_app_other_id);
+  -- Another app's installation sees its own event only.
+  PERFORM vibetype_test.invoker_set_app(_installation_2);
 
   IF (SELECT array_agg(id) FROM vibetype.event) IS DISTINCT FROM ARRAY[_event_2]
     OR (SELECT array_agg(id) FROM vibetype.guest) IS DISTINCT FROM ARRAY[_guest_2]
@@ -103,19 +105,7 @@ BEGIN
   END IF;
 
   PERFORM vibetype_test.invoker_set_previous();
-  PERFORM vibetype_test.invoker_set_app(_app_without_id);
-
-  IF EXISTS (SELECT 1 FROM vibetype.event)
-    OR EXISTS (SELECT 1 FROM vibetype.guest)
-    OR EXISTS (SELECT 1 FROM vibetype.attendance)
-    OR EXISTS (SELECT 1 FROM vibetype.contact)
-  THEN
-    RAISE EXCEPTION 'Test failed: an app without installations should read nothing';
-  END IF;
-
-  PERFORM vibetype_test.invoker_set_previous();
-
-  -- A subject that is no app reads nothing either.
+  -- A subject that is no installation reads nothing.
   PERFORM vibetype_test.invoker_set_app(gen_random_uuid());
 
   IF EXISTS (SELECT 1 FROM vibetype.event)
@@ -162,6 +152,7 @@ DECLARE
   _contact_id UUID;
   _event_id UUID;
   _guest_id UUID;
+  _installation_id UUID;
   _query TEXT;
 BEGIN
   _account_id := vibetype_test.account_registration_verified('organizer', 'organizer@example.com');
@@ -170,9 +161,9 @@ BEGIN
   _guest_id := vibetype_test.guest_create(_account_id, _event_id, _contact_id);
   PERFORM vibetype_test.attendance_create(_account_id, _guest_id);
   _app_id := vibetype_test.app_create(_account_id, 'App');
-  PERFORM vibetype_test.app_install(_app_id, _event_id, _account_id);
+  _installation_id := vibetype_test.app_install(_app_id, _event_id, _account_id);
 
-  PERFORM vibetype_test.invoker_set_app(_app_id);
+  PERFORM vibetype_test.invoker_set_app(_installation_id);
 
   FOREACH _query IN ARRAY ARRAY[
     -- columns that are not granted
@@ -217,7 +208,7 @@ BEGIN
     format('DELETE FROM vibetype.contact WHERE id = %L', _contact_id),
     format('DELETE FROM vibetype.event_app WHERE app_id = %L', _app_id),
     -- functions
-    'SELECT vibetype.jwt_create_app(gen_random_uuid(), ''x'')',
+    'SELECT vibetype.jwt_create_app(gen_random_uuid(), ''x'', gen_random_uuid())',
     format('SELECT vibetype.app_secret_create(%L)', _app_id),
     'SELECT vibetype.invoker_account_id()',
     'SELECT vibetype_private.events_organized()'

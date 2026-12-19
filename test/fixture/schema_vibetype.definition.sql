@@ -2616,10 +2616,10 @@ Error codes:
 
 
 --
--- Name: jwt_create_app(uuid, text); Type: FUNCTION; Schema: vibetype; Owner: ci
+-- Name: jwt_create_app(uuid, text, uuid); Type: FUNCTION; Schema: vibetype; Owner: ci
 --
 
-CREATE FUNCTION vibetype.jwt_create_app(client_id uuid, client_secret text) RETURNS vibetype.jwt
+CREATE FUNCTION vibetype.jwt_create_app(client_id uuid, client_secret text, installation_id uuid) RETURNS vibetype.jwt
     LANGUAGE sql STRICT SECURITY DEFINER
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
@@ -2630,25 +2630,27 @@ CREATE FUNCTION vibetype.jwt_create_app(client_id uuid, client_secret text) RETU
     NULL,
     gen_random_uuid(),
     'vibetype_app',
-    app_secret.app_id,
+    event_app.id,
     NULL,
     NULL
   )::vibetype.jwt
   FROM vibetype_private.app_secret
+    JOIN vibetype.event_app ON event_app.app_id = app_secret.app_id
   WHERE app_secret.app_id = jwt_create_app.client_id
+    AND event_app.id = jwt_create_app.installation_id
     AND app_secret.secret_hash = encode(sha256(convert_to(jwt_create_app.client_secret, 'UTF8')), 'hex');
 $$;
 
 
-ALTER FUNCTION vibetype.jwt_create_app(client_id uuid, client_secret text) OWNER TO ci;
+ALTER FUNCTION vibetype.jwt_create_app(client_id uuid, client_secret text, installation_id uuid) OWNER TO ci;
 
 --
--- Name: FUNCTION jwt_create_app(client_id uuid, client_secret text); Type: COMMENT; Schema: vibetype; Owner: ci
+-- Name: FUNCTION jwt_create_app(client_id uuid, client_secret text, installation_id uuid); Type: COMMENT; Schema: vibetype; Owner: ci
 --
 
-COMMENT ON FUNCTION vibetype.jwt_create_app(client_id uuid, client_secret text) IS 'Creates a JWT that lets an app read the guests and attendances of the events it is installed on, in exchange for its client credentials (OAuth 2.0 client credentials grant). The token expires after an hour, carries the role `vibetype_app` and has the app''s id as its subject.
+COMMENT ON FUNCTION vibetype.jwt_create_app(client_id uuid, client_secret text, installation_id uuid) IS 'Creates a JWT that lets an app read the guests and attendances of the event of one of its installations, in exchange for its client credentials (OAuth 2.0 client credentials grant). The token expires after an hour, carries the role `vibetype_app` and has the installation''s id as its subject.
 
-Returns nothing when the credentials are wrong.';
+Returns nothing when the credentials are wrong or the installation does not belong to the app.';
 
 
 --
@@ -3519,7 +3521,7 @@ ALTER FUNCTION vibetype_private.app_contact_ids() OWNER TO ci;
 -- Name: FUNCTION app_contact_ids(); Type: COMMENT; Schema: vibetype_private; Owner: ci
 --
 
-COMMENT ON FUNCTION vibetype_private.app_contact_ids() IS 'Returns the ids of the contacts of the guests of the events the app that the token''s subject refers to is installed on.';
+COMMENT ON FUNCTION vibetype_private.app_contact_ids() IS 'Returns the ids of the contacts of the guests of the event of the installation that the token''s subject refers to.';
 
 
 --
@@ -3532,7 +3534,7 @@ CREATE FUNCTION vibetype_private.app_event_ids() RETURNS SETOF uuid
     AS $$
   SELECT event_app.event_id
   FROM vibetype.event_app
-  WHERE event_app.app_id = NULLIF(current_setting('jwt.claims.sub', true), '')::UUID;
+  WHERE event_app.id = NULLIF(current_setting('jwt.claims.sub', true), '')::UUID;
 $$;
 
 
@@ -3542,7 +3544,7 @@ ALTER FUNCTION vibetype_private.app_event_ids() OWNER TO ci;
 -- Name: FUNCTION app_event_ids(); Type: COMMENT; Schema: vibetype_private; Owner: ci
 --
 
-COMMENT ON FUNCTION vibetype_private.app_event_ids() IS 'Returns the ids of the events the app that the token''s subject refers to is installed on.';
+COMMENT ON FUNCTION vibetype_private.app_event_ids() IS 'Returns the id of the event of the installation that the token''s subject refers to.';
 
 
 --
@@ -3565,7 +3567,7 @@ ALTER FUNCTION vibetype_private.app_guest_ids() OWNER TO ci;
 -- Name: FUNCTION app_guest_ids(); Type: COMMENT; Schema: vibetype_private; Owner: ci
 --
 
-COMMENT ON FUNCTION vibetype_private.app_guest_ids() IS 'Returns the ids of the guests of the events the app that the token''s subject refers to is installed on.';
+COMMENT ON FUNCTION vibetype_private.app_guest_ids() IS 'Returns the ids of the guests of the event of the installation that the token''s subject refers to.';
 
 
 --
@@ -10076,12 +10078,12 @@ GRANT ALL ON FUNCTION vibetype.jwt_create(username text, password text) TO vibet
 
 
 --
--- Name: FUNCTION jwt_create_app(client_id uuid, client_secret text); Type: ACL; Schema: vibetype; Owner: ci
+-- Name: FUNCTION jwt_create_app(client_id uuid, client_secret text, installation_id uuid); Type: ACL; Schema: vibetype; Owner: ci
 --
 
-REVOKE ALL ON FUNCTION vibetype.jwt_create_app(client_id uuid, client_secret text) FROM PUBLIC;
-GRANT ALL ON FUNCTION vibetype.jwt_create_app(client_id uuid, client_secret text) TO vibetype_account;
-GRANT ALL ON FUNCTION vibetype.jwt_create_app(client_id uuid, client_secret text) TO vibetype_anonymous;
+REVOKE ALL ON FUNCTION vibetype.jwt_create_app(client_id uuid, client_secret text, installation_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION vibetype.jwt_create_app(client_id uuid, client_secret text, installation_id uuid) TO vibetype_account;
+GRANT ALL ON FUNCTION vibetype.jwt_create_app(client_id uuid, client_secret text, installation_id uuid) TO vibetype_anonymous;
 
 
 --

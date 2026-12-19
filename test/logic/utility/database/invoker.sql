@@ -47,7 +47,7 @@ GRANT EXECUTE ON FUNCTION vibetype_test.invoker_set_previous() TO vibetype_accou
 
 
 CREATE OR REPLACE FUNCTION vibetype_test.invoker_set_app(
-  _app_id UUID
+  _installation_id UUID
 )
 RETURNS VOID AS $$
 BEGIN
@@ -55,7 +55,7 @@ BEGIN
   PERFORM set_config('vibetype_test.previous_role', session_user, true);
   PERFORM set_config('vibetype_test.previous_account_id', COALESCE(current_setting('jwt.claims.sub', true), ''), true);
   SET LOCAL ROLE = 'vibetype_app';
-  PERFORM set_config('jwt.claims.sub', _app_id::TEXT, true);
+  PERFORM set_config('jwt.claims.sub', _installation_id::TEXT, true);
 END $$ LANGUAGE plpgsql;
 
 GRANT EXECUTE ON FUNCTION vibetype_test.invoker_set_app(UUID) TO vibetype_account, vibetype_anonymous;

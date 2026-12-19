@@ -22,12 +22,13 @@ CREATE FUNCTION vibetype_test.app_install (
   _app_id UUID,
   _event_id UUID,
   _created_by UUID
-) RETURNS VOID
+) RETURNS UUID
     LANGUAGE sql STRICT SECURITY DEFINER
     SET search_path = pg_catalog, public, pg_temp
     AS $$
   INSERT INTO vibetype.event_app (app_id, event_id, created_by)
-  VALUES (_app_id, _event_id, _created_by);
+  VALUES (_app_id, _event_id, _created_by)
+  RETURNING id;
 $$;
 
 GRANT EXECUTE ON FUNCTION vibetype_test.app_install(UUID, UUID, UUID) TO vibetype_account;

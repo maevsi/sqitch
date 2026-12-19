@@ -7,11 +7,13 @@ DO $$
 DECLARE
   _account_id UUID;
   _app_id UUID;
+  _installation_id UUID;
   _hash TEXT;
   _secret TEXT;
 BEGIN
   _account_id := vibetype_test.account_registration_verified('creator', 'creator@example.com');
   _app_id := vibetype_test.app_create(_account_id, 'App');
+  _installation_id := vibetype_test.app_install(_app_id, vibetype_test.event_create(_account_id, 'Event', 'event', '2099-01-01 20:00', 'public'), _account_id);
 
   PERFORM vibetype_test.invoker_set(_account_id);
   _secret := vibetype.app_secret_create(_app_id);
@@ -27,7 +29,7 @@ BEGIN
     RAISE EXCEPTION 'Test failed: only a SHA-256 hash of the secret should be stored';
   END IF;
 
-  IF vibetype.jwt_create_app(_app_id, _secret) IS NULL THEN
+  IF vibetype.jwt_create_app(_app_id, _secret, _installation_id) IS NULL THEN
     RAISE EXCEPTION 'Test failed: the secret should work for requesting a token';
   END IF;
 END $$;
@@ -38,11 +40,13 @@ DO $$
 DECLARE
   _account_id UUID;
   _app_id UUID;
+  _installation_id UUID;
   _secret_new TEXT;
   _secret_old TEXT;
 BEGIN
   _account_id := vibetype_test.account_registration_verified('creator', 'creator@example.com');
   _app_id := vibetype_test.app_create(_account_id, 'App');
+  _installation_id := vibetype_test.app_install(_app_id, vibetype_test.event_create(_account_id, 'Event', 'event', '2099-01-01 20:00', 'public'), _account_id);
 
   PERFORM vibetype_test.invoker_set(_account_id);
   _secret_old := vibetype.app_secret_create(_app_id);
@@ -57,11 +61,11 @@ BEGIN
     RAISE EXCEPTION 'Test failed: an app should have exactly one secret';
   END IF;
 
-  IF vibetype.jwt_create_app(_app_id, _secret_old) IS NOT NULL THEN
+  IF vibetype.jwt_create_app(_app_id, _secret_old, _installation_id) IS NOT NULL THEN
     RAISE EXCEPTION 'Test failed: the replaced secret should stop working';
   END IF;
 
-  IF vibetype.jwt_create_app(_app_id, _secret_new) IS NULL THEN
+  IF vibetype.jwt_create_app(_app_id, _secret_new, _installation_id) IS NULL THEN
     RAISE EXCEPTION 'Test failed: the new secret should work';
   END IF;
 END $$;
@@ -72,12 +76,14 @@ DO $$
 DECLARE
   _account_id UUID;
   _app_id UUID;
+  _installation_id UUID;
   _other_id UUID;
   _secret TEXT;
 BEGIN
   _account_id := vibetype_test.account_registration_verified('creator', 'creator@example.com');
   _other_id := vibetype_test.account_registration_verified('other', 'other@example.com');
   _app_id := vibetype_test.app_create(_account_id, 'App');
+  _installation_id := vibetype_test.app_install(_app_id, vibetype_test.event_create(_account_id, 'Event', 'event', '2099-01-01 20:00', 'public'), _account_id);
 
   PERFORM vibetype_test.invoker_set(_account_id);
   _secret := vibetype.app_secret_create(_app_id);
@@ -92,7 +98,7 @@ BEGIN
   END;
   PERFORM vibetype_test.invoker_set_previous();
 
-  IF vibetype.jwt_create_app(_app_id, _secret) IS NULL THEN
+  IF vibetype.jwt_create_app(_app_id, _secret, _installation_id) IS NULL THEN
     RAISE EXCEPTION 'Test failed: the refused attempt should leave the secret as it was';
   END IF;
 END $$;
