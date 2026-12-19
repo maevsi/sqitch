@@ -8,9 +8,9 @@ CREATE TABLE vibetype_private.app_secret (
   created_at    timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
 
-COMMENT ON TABLE vibetype_private.app_secret IS 'The client secret of an app as a bcrypt hash, with which the app requests access tokens.';
+COMMENT ON TABLE vibetype_private.app_secret IS 'The client secret of an app as a SHA-256 hash, with which the app requests access tokens.';
 COMMENT ON COLUMN vibetype_private.app_secret.app_id IS 'The app the secret belongs to.';
-COMMENT ON COLUMN vibetype_private.app_secret.secret_hash IS 'The bcrypt hash of the secret, which is never stored in plaintext.';
+COMMENT ON COLUMN vibetype_private.app_secret.secret_hash IS 'The SHA-256 hash of the secret in hexadecimal, which is never stored in plaintext.';
 COMMENT ON COLUMN vibetype_private.app_secret.created_at IS 'When the current secret was generated.';
 
 -- No policy and no grant, so only the functions that use the table reach it.
@@ -35,7 +35,7 @@ BEGIN
   _secret := encode(public.gen_random_bytes(32), 'hex');
 
   INSERT INTO vibetype_private.app_secret (app_id, secret_hash)
-  VALUES (app_secret_create.app_id, public.crypt(_secret, public.gen_salt('bf', 10)))
+  VALUES (app_secret_create.app_id, encode(sha256(convert_to(_secret, 'UTF8')), 'hex'))
   ON CONFLICT ON CONSTRAINT app_secret_pkey DO UPDATE
   SET secret_hash = EXCLUDED.secret_hash, created_at = CURRENT_TIMESTAMP;
 

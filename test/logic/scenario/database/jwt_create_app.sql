@@ -81,7 +81,7 @@ BEGIN
 END $$;
 ROLLBACK TO SAVEPOINT jwt_create_app_failure;
 
-SAVEPOINT jwt_create_app_rate_limit;
+SAVEPOINT jwt_create_app_no_lockout;
 DO $$
 DECLARE
   _account_id UUID;
@@ -96,64 +96,15 @@ BEGIN
   _secret := vibetype.app_secret_create(_app_id);
   PERFORM vibetype_test.invoker_set_previous();
 
-  FOR _i IN 1..5 LOOP
+  FOR _i IN 1..10 LOOP
     PERFORM vibetype.jwt_create_app(_app_id, 'wrong');
   END LOOP;
 
-  BEGIN
-    PERFORM vibetype.jwt_create_app(_app_id, _secret);
-    RAISE EXCEPTION 'Test failed: too many wrong attempts should limit further ones';
-  EXCEPTION WHEN SQLSTATE 'VTRLE' THEN
-    NULL;
-  END;
-END $$;
-ROLLBACK TO SAVEPOINT jwt_create_app_rate_limit;
-
-SAVEPOINT jwt_create_app_rate_limit_unknown;
-DO $$
-DECLARE
-  _app_id UUID := gen_random_uuid();
-  _i INTEGER;
-BEGIN
-  FOR _i IN 1..5 LOOP
-    PERFORM vibetype.jwt_create_app(_app_id, 'wrong');
-  END LOOP;
-
-  BEGIN
-    PERFORM vibetype.jwt_create_app(_app_id, 'wrong');
-    RAISE EXCEPTION 'Test failed: an unknown app should be limited like a known one';
-  EXCEPTION WHEN SQLSTATE 'VTRLE' THEN
-    NULL;
-  END;
-END $$;
-ROLLBACK TO SAVEPOINT jwt_create_app_rate_limit_unknown;
-
-SAVEPOINT jwt_create_app_rate_limit_clear;
-DO $$
-DECLARE
-  _account_id UUID;
-  _app_id UUID;
-  _i INTEGER;
-  _secret TEXT;
-BEGIN
-  _account_id := vibetype_test.account_registration_verified('creator', 'creator@example.com');
-  _app_id := vibetype_test.app_create(_account_id, 'App');
-
-  PERFORM vibetype_test.invoker_set(_account_id);
-  _secret := vibetype.app_secret_create(_app_id);
-  PERFORM vibetype_test.invoker_set_previous();
-
-  FOR _i IN 1..4 LOOP
-    PERFORM vibetype.jwt_create_app(_app_id, 'wrong');
-  END LOOP;
-
-  PERFORM vibetype.jwt_create_app(_app_id, _secret);
-
-  IF EXISTS (SELECT 1 FROM vibetype_private.rate_limit WHERE action = 'jwt_create_app' AND key = _app_id::TEXT) THEN
-    RAISE EXCEPTION 'Test failed: a success should reset the counter';
+  IF vibetype.jwt_create_app(_app_id, _secret) IS NULL THEN
+    RAISE EXCEPTION 'Test failed: wrong attempts by others should not lock the app out';
   END IF;
 END $$;
-ROLLBACK TO SAVEPOINT jwt_create_app_rate_limit_clear;
+ROLLBACK TO SAVEPOINT jwt_create_app_no_lockout;
 
 SAVEPOINT jwt_create_app_privileges;
 DO $$

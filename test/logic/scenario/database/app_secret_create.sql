@@ -23,8 +23,8 @@ BEGIN
 
   SELECT secret_hash INTO _hash FROM vibetype_private.app_secret WHERE app_id = _app_id;
 
-  IF _hash IS NULL OR _hash = _secret OR _hash NOT LIKE '$2a$10$%' OR _hash <> public.crypt(_secret, _hash) THEN
-    RAISE EXCEPTION 'Test failed: only a bcrypt hash of the secret should be stored';
+  IF _hash IS DISTINCT FROM encode(sha256(convert_to(_secret, 'UTF8')), 'hex') THEN
+    RAISE EXCEPTION 'Test failed: only a SHA-256 hash of the secret should be stored';
   END IF;
 
   IF vibetype.jwt_create_app(_app_id, _secret) IS NULL THEN
