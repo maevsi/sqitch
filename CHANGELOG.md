@@ -1,3 +1,9 @@
+## [15.9.0](https://github.com/maevsi/sqitch/compare/15.8.3...15.9.0) (2026-12-19)
+
+### Features
+
+* **friendship:** add requests by attendance and notifications ([#495](https://github.com/maevsi/sqitch/issues/495)) ([334204b](https://github.com/maevsi/sqitch/commit/334204b73d1ed89d74bbb6118514afdf6fe541d6))
+
 ## [15.8.3](https://github.com/maevsi/sqitch/compare/15.8.2...15.8.3) (2026-12-15)
 
 ### Bug Fixes
