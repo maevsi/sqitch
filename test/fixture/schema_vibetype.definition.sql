@@ -906,6 +906,49 @@ COMMENT ON FUNCTION vibetype.achievement_unlock(code uuid, alias text) IS 'Inser
 
 
 --
+-- Name: app_secret_create(uuid); Type: FUNCTION; Schema: vibetype; Owner: ci
+--
+
+CREATE FUNCTION vibetype.app_secret_create(app_id uuid) RETURNS text
+    LANGUAGE plpgsql STRICT SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE
+  _secret TEXT;
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM vibetype.app
+    WHERE app.id = app_secret_create.app_id
+      AND app.created_by = vibetype.invoker_account_id()
+  ) THEN
+    RAISE 'Only the creator of an app may create its secret!' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+
+  _secret := encode(public.gen_random_bytes(32), 'hex');
+
+  INSERT INTO vibetype_private.app_secret (app_id, secret_hash)
+  VALUES (app_secret_create.app_id, encode(sha256(convert_to(_secret, 'UTF8')), 'hex'))
+  ON CONFLICT ON CONSTRAINT app_secret_pkey DO UPDATE
+  SET secret_hash = EXCLUDED.secret_hash, created_at = CURRENT_TIMESTAMP;
+
+  RETURN _secret;
+END;
+$$;
+
+
+ALTER FUNCTION vibetype.app_secret_create(app_id uuid) OWNER TO ci;
+
+--
+-- Name: FUNCTION app_secret_create(app_id uuid); Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON FUNCTION vibetype.app_secret_create(app_id uuid) IS 'Generates the client secret of an app and returns it, which is the only time it is readable.
+
+Only the creator of the app may call it. Calling it again replaces the secret, so the previous one stops working.';
+
+
+--
 -- Name: attendance_claim_array(); Type: FUNCTION; Schema: vibetype; Owner: ci
 --
 
@@ -2573,6 +2616,44 @@ Error codes:
 
 
 --
+-- Name: jwt_create_app(uuid, text, uuid); Type: FUNCTION; Schema: vibetype; Owner: ci
+--
+
+CREATE FUNCTION vibetype.jwt_create_app(client_id uuid, client_secret text, installation_id uuid) RETURNS vibetype.jwt
+    LANGUAGE sql STRICT SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+  -- The token is not stored in `vibetype_private.jwt`, whose subject is an account, and expires after an hour.
+  SELECT ROW(
+    NULL,
+    EXTRACT(EPOCH FROM (date_trunc('second', CURRENT_TIMESTAMP) + INTERVAL '1 hour')),
+    NULL,
+    gen_random_uuid(),
+    'vibetype_app',
+    event_app.id,
+    NULL,
+    NULL
+  )::vibetype.jwt
+  FROM vibetype_private.app_secret
+    JOIN vibetype.event_app ON event_app.app_id = app_secret.app_id
+  WHERE app_secret.app_id = jwt_create_app.client_id
+    AND event_app.id = jwt_create_app.installation_id
+    AND app_secret.secret_hash = encode(sha256(convert_to(jwt_create_app.client_secret, 'UTF8')), 'hex');
+$$;
+
+
+ALTER FUNCTION vibetype.jwt_create_app(client_id uuid, client_secret text, installation_id uuid) OWNER TO ci;
+
+--
+-- Name: FUNCTION jwt_create_app(client_id uuid, client_secret text, installation_id uuid); Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON FUNCTION vibetype.jwt_create_app(client_id uuid, client_secret text, installation_id uuid) IS 'Creates a JWT that lets an app read the guests and attendances of the event of one of its installations, in exchange for its client credentials (OAuth 2.0 client credentials grant). The token expires after an hour, carries the role `vibetype_app` and has the installation''s id as its subject.
+
+Returns nothing when the credentials are wrong or the installation does not belong to the app.';
+
+
+--
 -- Name: jwt_update(uuid); Type: FUNCTION; Schema: vibetype; Owner: ci
 --
 
@@ -3418,6 +3499,75 @@ ALTER FUNCTION vibetype_private.adjust_audit_log_id_seq() OWNER TO ci;
 --
 
 COMMENT ON FUNCTION vibetype_private.adjust_audit_log_id_seq() IS 'Function resetting the current value of the sequence vibetype_private.audit_log_id_seq according to the content of table audit_log.';
+
+
+--
+-- Name: app_contact_ids(); Type: FUNCTION; Schema: vibetype_private; Owner: ci
+--
+
+CREATE FUNCTION vibetype_private.app_contact_ids() RETURNS SETOF uuid
+    LANGUAGE sql STABLE STRICT SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+  SELECT guest.contact_id
+  FROM vibetype.guest
+  WHERE guest.event_id IN (SELECT vibetype_private.app_event_ids());
+$$;
+
+
+ALTER FUNCTION vibetype_private.app_contact_ids() OWNER TO ci;
+
+--
+-- Name: FUNCTION app_contact_ids(); Type: COMMENT; Schema: vibetype_private; Owner: ci
+--
+
+COMMENT ON FUNCTION vibetype_private.app_contact_ids() IS 'Returns the ids of the contacts of the guests of the event of the installation that the token''s subject refers to.';
+
+
+--
+-- Name: app_event_ids(); Type: FUNCTION; Schema: vibetype_private; Owner: ci
+--
+
+CREATE FUNCTION vibetype_private.app_event_ids() RETURNS SETOF uuid
+    LANGUAGE sql STABLE STRICT SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+  SELECT event_app.event_id
+  FROM vibetype.event_app
+  WHERE event_app.id = NULLIF(current_setting('jwt.claims.sub', true), '')::UUID;
+$$;
+
+
+ALTER FUNCTION vibetype_private.app_event_ids() OWNER TO ci;
+
+--
+-- Name: FUNCTION app_event_ids(); Type: COMMENT; Schema: vibetype_private; Owner: ci
+--
+
+COMMENT ON FUNCTION vibetype_private.app_event_ids() IS 'Returns the id of the event of the installation that the token''s subject refers to.';
+
+
+--
+-- Name: app_guest_ids(); Type: FUNCTION; Schema: vibetype_private; Owner: ci
+--
+
+CREATE FUNCTION vibetype_private.app_guest_ids() RETURNS SETOF uuid
+    LANGUAGE sql STABLE STRICT SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+  SELECT guest.id
+  FROM vibetype.guest
+  WHERE guest.event_id IN (SELECT vibetype_private.app_event_ids());
+$$;
+
+
+ALTER FUNCTION vibetype_private.app_guest_ids() OWNER TO ci;
+
+--
+-- Name: FUNCTION app_guest_ids(); Type: COMMENT; Schema: vibetype_private; Owner: ci
+--
+
+COMMENT ON FUNCTION vibetype_private.app_guest_ids() IS 'Returns the ids of the guests of the event of the installation that the token''s subject refers to.';
 
 
 --
@@ -6092,6 +6242,47 @@ COMMENT ON COLUMN vibetype_private.achievement_code.achievement IS 'The achievem
 
 
 --
+-- Name: app_secret; Type: TABLE; Schema: vibetype_private; Owner: ci
+--
+
+CREATE TABLE vibetype_private.app_secret (
+    app_id uuid NOT NULL,
+    secret_hash text NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+ALTER TABLE vibetype_private.app_secret OWNER TO ci;
+
+--
+-- Name: TABLE app_secret; Type: COMMENT; Schema: vibetype_private; Owner: ci
+--
+
+COMMENT ON TABLE vibetype_private.app_secret IS 'The client secret of an app as a SHA-256 hash, with which the app requests access tokens.';
+
+
+--
+-- Name: COLUMN app_secret.app_id; Type: COMMENT; Schema: vibetype_private; Owner: ci
+--
+
+COMMENT ON COLUMN vibetype_private.app_secret.app_id IS 'The app the secret belongs to.';
+
+
+--
+-- Name: COLUMN app_secret.secret_hash; Type: COMMENT; Schema: vibetype_private; Owner: ci
+--
+
+COMMENT ON COLUMN vibetype_private.app_secret.secret_hash IS 'The SHA-256 hash of the secret in hexadecimal, which is never stored in plaintext.';
+
+
+--
+-- Name: COLUMN app_secret.created_at; Type: COMMENT; Schema: vibetype_private; Owner: ci
+--
+
+COMMENT ON COLUMN vibetype_private.app_secret.created_at IS 'When the current secret was generated.';
+
+
+--
 -- Name: audit_log; Type: TABLE; Schema: vibetype_private; Owner: ci
 --
 
@@ -7093,6 +7284,14 @@ ALTER TABLE ONLY vibetype_private.achievement_code
 
 ALTER TABLE ONLY vibetype_private.achievement_code
     ADD CONSTRAINT achievement_code_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: app_secret app_secret_pkey; Type: CONSTRAINT; Schema: vibetype_private; Owner: ci
+--
+
+ALTER TABLE ONLY vibetype_private.app_secret
+    ADD CONSTRAINT app_secret_pkey PRIMARY KEY (app_id);
 
 
 --
@@ -8343,6 +8542,14 @@ ALTER TABLE ONLY vibetype.upload
 
 
 --
+-- Name: app_secret app_secret_app_id_fkey; Type: FK CONSTRAINT; Schema: vibetype_private; Owner: ci
+--
+
+ALTER TABLE ONLY vibetype_private.app_secret
+    ADD CONSTRAINT app_secret_app_id_fkey FOREIGN KEY (app_id) REFERENCES vibetype.app(id) ON DELETE CASCADE;
+
+
+--
 -- Name: email email_updated_by_fkey; Type: FK CONSTRAINT; Schema: vibetype_private; Owner: ci
 --
 
@@ -8521,9 +8728,16 @@ CREATE POLICY attendance_insert ON vibetype.attendance FOR INSERT WITH CHECK ((E
 -- Name: attendance attendance_select; Type: POLICY; Schema: vibetype; Owner: ci
 --
 
-CREATE POLICY attendance_select ON vibetype.attendance FOR SELECT USING (((id = ANY (( SELECT vibetype.attendance_claim_array() AS attendance_claim_array)::uuid[])) OR (EXISTS ( SELECT 1
+CREATE POLICY attendance_select ON vibetype.attendance FOR SELECT TO vibetype_anonymous, vibetype_account USING (((id = ANY (( SELECT vibetype.attendance_claim_array() AS attendance_claim_array)::uuid[])) OR (EXISTS ( SELECT 1
    FROM vibetype.guest g
   WHERE (g.id = attendance.guest_id)))));
+
+
+--
+-- Name: attendance attendance_select_app; Type: POLICY; Schema: vibetype; Owner: ci
+--
+
+CREATE POLICY attendance_select_app ON vibetype.attendance FOR SELECT TO vibetype_app USING ((guest_id IN ( SELECT vibetype_private.app_guest_ids() AS app_guest_ids)));
 
 
 --
@@ -8611,12 +8825,19 @@ CREATE POLICY contact_insert ON vibetype.contact FOR INSERT WITH CHECK (((create
 -- Name: contact contact_select; Type: POLICY; Schema: vibetype; Owner: ci
 --
 
-CREATE POLICY contact_select ON vibetype.contact FOR SELECT USING ((((account_id = vibetype.invoker_account_id()) AND (NOT (EXISTS ( SELECT 1
+CREATE POLICY contact_select ON vibetype.contact FOR SELECT TO vibetype_anonymous, vibetype_account USING ((((account_id = vibetype.invoker_account_id()) AND (NOT (EXISTS ( SELECT 1
    FROM unnest(( SELECT vibetype_private.account_block_ids() AS account_block_ids)) b(b)
   WHERE (b.b = contact.created_by))))) OR ((created_by = vibetype.invoker_account_id()) AND (NOT (EXISTS ( SELECT 1
    FROM unnest(( SELECT vibetype_private.account_block_ids() AS account_block_ids)) b(b)
   WHERE (b.b = contact.account_id))))) OR (id IN ( SELECT gci.contact_id
    FROM vibetype.guest_contact_ids() gci(contact_id)))));
+
+
+--
+-- Name: contact contact_select_app; Type: POLICY; Schema: vibetype; Owner: ci
+--
+
+CREATE POLICY contact_select_app ON vibetype.contact FOR SELECT TO vibetype_app USING ((id IN ( SELECT vibetype_private.app_contact_ids() AS app_contact_ids)));
 
 
 --
@@ -8658,7 +8879,7 @@ ALTER TABLE vibetype.event ENABLE ROW LEVEL SECURITY;
 -- Name: event event_all; Type: POLICY; Schema: vibetype; Owner: ci
 --
 
-CREATE POLICY event_all ON vibetype.event USING ((created_by = vibetype.invoker_account_id()));
+CREATE POLICY event_all ON vibetype.event TO vibetype_anonymous, vibetype_account USING ((created_by = vibetype.invoker_account_id()));
 
 
 --
@@ -8787,13 +9008,20 @@ CREATE POLICY event_recommendation_select ON vibetype.event_recommendation FOR S
 -- Name: event event_select; Type: POLICY; Schema: vibetype; Owner: ci
 --
 
-CREATE POLICY event_select ON vibetype.event FOR SELECT USING (((published_at <= CURRENT_TIMESTAMP) AND (((visibility = 'public'::vibetype.event_visibility) AND ((guest_count_maximum IS NULL) OR (guest_count_maximum > guest_count)) AND (NOT (EXISTS ( SELECT 1
+CREATE POLICY event_select ON vibetype.event FOR SELECT TO vibetype_anonymous, vibetype_account USING (((published_at <= CURRENT_TIMESTAMP) AND (((visibility = 'public'::vibetype.event_visibility) AND ((guest_count_maximum IS NULL) OR (guest_count_maximum > guest_count)) AND (NOT (EXISTS ( SELECT 1
    FROM unnest(( SELECT vibetype_private.account_block_ids() AS account_block_ids)) b(b)
   WHERE (b.b = event.created_by))))) OR (EXISTS ( SELECT 1
    FROM unnest(( SELECT vibetype_private.events_invited() AS events_invited)) inv(inv)
   WHERE (inv.inv = event.id))) OR (EXISTS ( SELECT 1
    FROM unnest(( SELECT vibetype_private.events_with_claimed_attendance() AS events_with_claimed_attendance)) att(att)
   WHERE (att.att = event.id))))));
+
+
+--
+-- Name: event event_select_app; Type: POLICY; Schema: vibetype; Owner: ci
+--
+
+CREATE POLICY event_select_app ON vibetype.event FOR SELECT TO vibetype_app USING ((id IN ( SELECT vibetype_private.app_event_ids() AS app_event_ids)));
 
 
 --
@@ -8901,9 +9129,16 @@ CREATE POLICY guest_insert_join ON vibetype.guest FOR INSERT WITH CHECK (((EXIST
 -- Name: guest guest_select; Type: POLICY; Schema: vibetype; Owner: ci
 --
 
-CREATE POLICY guest_select ON vibetype.guest FOR SELECT USING ((((id = ANY (( SELECT vibetype.guest_claim_array() AS guest_claim_array)::uuid[])) OR (contact_id = ANY (( SELECT vibetype_private.contacts_referring_invoker() AS contacts_referring_invoker)::uuid[])) OR (event_id = ANY (( SELECT vibetype_private.events_organized() AS events_organized)::uuid[]))) AND ((NOT (EXISTS ( SELECT 1
+CREATE POLICY guest_select ON vibetype.guest FOR SELECT TO vibetype_anonymous, vibetype_account USING ((((id = ANY (( SELECT vibetype.guest_claim_array() AS guest_claim_array)::uuid[])) OR (contact_id = ANY (( SELECT vibetype_private.contacts_referring_invoker() AS contacts_referring_invoker)::uuid[])) OR (event_id = ANY (( SELECT vibetype_private.events_organized() AS events_organized)::uuid[]))) AND ((NOT (EXISTS ( SELECT 1
    FROM unnest(( SELECT vibetype_private.contacts_blocked() AS contacts_blocked)) c(c)
   WHERE (c.c = guest.contact_id)))) OR (id = ANY (( SELECT vibetype.guest_claim_array() AS guest_claim_array)::uuid[])) OR (contact_id = ANY (( SELECT vibetype_private.contacts_referring_invoker() AS contacts_referring_invoker)::uuid[])))));
+
+
+--
+-- Name: guest guest_select_app; Type: POLICY; Schema: vibetype; Owner: ci
+--
+
+CREATE POLICY guest_select_app ON vibetype.guest FOR SELECT TO vibetype_app USING ((event_id IN ( SELECT vibetype_private.app_event_ids() AS app_event_ids)));
 
 
 --
@@ -9106,6 +9341,12 @@ CREATE POLICY achievement_code_select ON vibetype_private.achievement_code FOR S
 
 
 --
+-- Name: app_secret; Type: ROW SECURITY; Schema: vibetype_private; Owner: ci
+--
+
+ALTER TABLE vibetype_private.app_secret ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: email; Type: ROW SECURITY; Schema: vibetype_private; Owner: ci
 --
 
@@ -9139,6 +9380,7 @@ GRANT USAGE ON SCHEMA vibetype TO vibetype_anonymous;
 GRANT USAGE ON SCHEMA vibetype TO vibetype_account;
 GRANT USAGE ON SCHEMA vibetype TO reccoom;
 GRANT USAGE ON SCHEMA vibetype TO vibetype;
+GRANT USAGE ON SCHEMA vibetype TO vibetype_app;
 
 
 --
@@ -9304,6 +9546,14 @@ GRANT ALL ON FUNCTION vibetype.achievement_unlock(code uuid, alias text) TO vibe
 
 
 --
+-- Name: FUNCTION app_secret_create(app_id uuid); Type: ACL; Schema: vibetype; Owner: ci
+--
+
+REVOKE ALL ON FUNCTION vibetype.app_secret_create(app_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION vibetype.app_secret_create(app_id uuid) TO vibetype_account;
+
+
+--
 -- Name: FUNCTION attendance_claim_array(); Type: ACL; Schema: vibetype; Owner: ci
 --
 
@@ -9328,6 +9578,27 @@ GRANT ALL ON FUNCTION vibetype.attendance_guard() TO vibetype_account;
 GRANT SELECT ON TABLE vibetype.contact TO vibetype_anonymous;
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE vibetype.contact TO vibetype_account;
 GRANT SELECT ON TABLE vibetype.contact TO reccoom;
+
+
+--
+-- Name: COLUMN contact.id; Type: ACL; Schema: vibetype; Owner: ci
+--
+
+GRANT SELECT(id) ON TABLE vibetype.contact TO vibetype_app;
+
+
+--
+-- Name: COLUMN contact.first_name; Type: ACL; Schema: vibetype; Owner: ci
+--
+
+GRANT SELECT(first_name) ON TABLE vibetype.contact TO vibetype_app;
+
+
+--
+-- Name: COLUMN contact.nickname; Type: ACL; Schema: vibetype; Owner: ci
+--
+
+GRANT SELECT(nickname) ON TABLE vibetype.contact TO vibetype_app;
 
 
 --
@@ -9418,6 +9689,7 @@ GRANT SELECT ON TABLE vibetype.guest TO reccoom;
 --
 
 GRANT INSERT(id) ON TABLE vibetype.guest TO vibetype_account;
+GRANT SELECT(id) ON TABLE vibetype.guest TO vibetype_app;
 
 
 --
@@ -9425,6 +9697,7 @@ GRANT INSERT(id) ON TABLE vibetype.guest TO vibetype_account;
 --
 
 GRANT INSERT(contact_id) ON TABLE vibetype.guest TO vibetype_account;
+GRANT SELECT(contact_id) ON TABLE vibetype.guest TO vibetype_app;
 
 
 --
@@ -9432,6 +9705,7 @@ GRANT INSERT(contact_id) ON TABLE vibetype.guest TO vibetype_account;
 --
 
 GRANT INSERT(event_id) ON TABLE vibetype.guest TO vibetype_account;
+GRANT SELECT(event_id) ON TABLE vibetype.guest TO vibetype_app;
 
 
 --
@@ -9523,6 +9797,7 @@ GRANT SELECT ON TABLE vibetype.event TO reccoom;
 --
 
 GRANT INSERT(id),UPDATE(id) ON TABLE vibetype.event TO vibetype_account;
+GRANT SELECT(id) ON TABLE vibetype.event TO vibetype_app;
 
 
 --
@@ -9600,6 +9875,7 @@ GRANT INSERT(language),UPDATE(language) ON TABLE vibetype.event TO vibetype_acco
 --
 
 GRANT INSERT(name),UPDATE(name) ON TABLE vibetype.event TO vibetype_account;
+GRANT SELECT(name) ON TABLE vibetype.event TO vibetype_app;
 
 
 --
@@ -9614,6 +9890,7 @@ GRANT INSERT(published_at),UPDATE(published_at) ON TABLE vibetype.event TO vibet
 --
 
 GRANT INSERT(slug),UPDATE(slug) ON TABLE vibetype.event TO vibetype_account;
+GRANT SELECT(slug) ON TABLE vibetype.event TO vibetype_app;
 
 
 --
@@ -9621,6 +9898,7 @@ GRANT INSERT(slug),UPDATE(slug) ON TABLE vibetype.event TO vibetype_account;
 --
 
 GRANT INSERT(start),UPDATE(start) ON TABLE vibetype.event TO vibetype_account;
+GRANT SELECT(start) ON TABLE vibetype.event TO vibetype_app;
 
 
 --
@@ -9800,6 +10078,15 @@ GRANT ALL ON FUNCTION vibetype.jwt_create(username text, password text) TO vibet
 
 
 --
+-- Name: FUNCTION jwt_create_app(client_id uuid, client_secret text, installation_id uuid); Type: ACL; Schema: vibetype; Owner: ci
+--
+
+REVOKE ALL ON FUNCTION vibetype.jwt_create_app(client_id uuid, client_secret text, installation_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION vibetype.jwt_create_app(client_id uuid, client_secret text, installation_id uuid) TO vibetype_account;
+GRANT ALL ON FUNCTION vibetype.jwt_create_app(client_id uuid, client_secret text, installation_id uuid) TO vibetype_anonymous;
+
+
+--
 -- Name: FUNCTION jwt_update(jwt_id uuid); Type: ACL; Schema: vibetype; Owner: ci
 --
 
@@ -9954,6 +10241,30 @@ GRANT ALL ON FUNCTION vibetype_private.account_block_ids() TO vibetype_anonymous
 --
 
 REVOKE ALL ON FUNCTION vibetype_private.adjust_audit_log_id_seq() FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION app_contact_ids(); Type: ACL; Schema: vibetype_private; Owner: ci
+--
+
+REVOKE ALL ON FUNCTION vibetype_private.app_contact_ids() FROM PUBLIC;
+GRANT ALL ON FUNCTION vibetype_private.app_contact_ids() TO vibetype_app;
+
+
+--
+-- Name: FUNCTION app_event_ids(); Type: ACL; Schema: vibetype_private; Owner: ci
+--
+
+REVOKE ALL ON FUNCTION vibetype_private.app_event_ids() FROM PUBLIC;
+GRANT ALL ON FUNCTION vibetype_private.app_event_ids() TO vibetype_app;
+
+
+--
+-- Name: FUNCTION app_guest_ids(); Type: ACL; Schema: vibetype_private; Owner: ci
+--
+
+REVOKE ALL ON FUNCTION vibetype_private.app_guest_ids() FROM PUBLIC;
+GRANT ALL ON FUNCTION vibetype_private.app_guest_ids() TO vibetype_app;
 
 
 --
@@ -10230,11 +10541,26 @@ GRANT SELECT ON TABLE vibetype.attendance TO vibetype_anonymous;
 
 
 --
+-- Name: COLUMN attendance.id; Type: ACL; Schema: vibetype; Owner: ci
+--
+
+GRANT SELECT(id) ON TABLE vibetype.attendance TO vibetype_app;
+
+
+--
 -- Name: COLUMN attendance.checked_out; Type: ACL; Schema: vibetype; Owner: ci
 --
 
 GRANT UPDATE(checked_out) ON TABLE vibetype.attendance TO vibetype_account;
 GRANT UPDATE(checked_out) ON TABLE vibetype.attendance TO vibetype_anonymous;
+GRANT SELECT(checked_out) ON TABLE vibetype.attendance TO vibetype_app;
+
+
+--
+-- Name: COLUMN attendance.guest_id; Type: ACL; Schema: vibetype; Owner: ci
+--
+
+GRANT SELECT(guest_id) ON TABLE vibetype.attendance TO vibetype_app;
 
 
 --
@@ -10242,6 +10568,13 @@ GRANT UPDATE(checked_out) ON TABLE vibetype.attendance TO vibetype_anonymous;
 --
 
 GRANT UPDATE(tag_serial_number) ON TABLE vibetype.attendance TO vibetype_account;
+
+
+--
+-- Name: COLUMN attendance.created_at; Type: ACL; Schema: vibetype; Owner: ci
+--
+
+GRANT SELECT(created_at) ON TABLE vibetype.attendance TO vibetype_app;
 
 
 --

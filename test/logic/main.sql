@@ -11,7 +11,7 @@
 DROP SCHEMA IF EXISTS vibetype_test CASCADE;
 
 CREATE SCHEMA vibetype_test;
-GRANT USAGE ON SCHEMA vibetype_test TO vibetype_anonymous, vibetype_account;
+GRANT USAGE ON SCHEMA vibetype_test TO vibetype_anonymous, vibetype_account, vibetype_app;
 
 \i utility/database/index.sql
 \i utility/database/invoker.sql
@@ -19,6 +19,7 @@ GRANT USAGE ON SCHEMA vibetype_test TO vibetype_anonymous, vibetype_account;
 \i utility/model/account_block.sql
 \i utility/model/account_registration.sql
 \i utility/model/account.sql
+\i utility/model/app.sql
 \i utility/model/attendance.sql
 \i utility/model/attendance_claim_array.sql
 \i utility/model/contact.sql
@@ -41,7 +42,9 @@ GRANT USAGE ON SCHEMA vibetype_test TO vibetype_anonymous, vibetype_account;
 \i scenario/database/jwt/language.sql
 \i scenario/database/account_block_ids.sql
 \i scenario/database/account_password.sql
+\i scenario/database/app_secret_create.sql
 \i scenario/database/audit_log.sql
+\i scenario/database/jwt_create_app.sql
 \i scenario/database/email/constraints.sql
 \i scenario/database/event_guest_count.sql
 \i scenario/database/event_published_at.sql
@@ -77,6 +80,7 @@ GRANT USAGE ON SCHEMA vibetype_test TO vibetype_anonymous, vibetype_account;
 \i scenario/model/account_social_network.sql
 \i scenario/model/account_upload_quota_bytes.sql
 \i scenario/model/achievement_early_bird.sql
+\i scenario/model/app_access.sql
 \i scenario/model/attendance.sql
 \i scenario/model/attendance_claim_array.sql
 \i scenario/model/contact.sql
