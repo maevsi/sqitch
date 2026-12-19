@@ -1,3 +1,9 @@
+## [15.9.1](https://github.com/maevsi/sqitch/compare/15.9.0...15.9.1) (2026-12-19)
+
+### Bug Fixes
+
+* **docker:** refresh base images ([a23c387](https://github.com/maevsi/sqitch/commit/a23c387d4015b9892996b0d8fc6132e505f044fb))
+
 ## [15.9.0](https://github.com/maevsi/sqitch/compare/15.8.3...15.9.0) (2026-12-19)
 
 ### Features
