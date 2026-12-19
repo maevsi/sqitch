@@ -1,3 +1,9 @@
+## [15.10.0](https://github.com/maevsi/sqitch/compare/15.9.1...15.10.0) (2026-12-19)
+
+### Features
+
+* **attendance:** expose the first name and account of an attendance's guest ([#496](https://github.com/maevsi/sqitch/issues/496)) ([8dcaf3c](https://github.com/maevsi/sqitch/commit/8dcaf3c570042825575247bc928f0bc0f7108e2b))
+
 ## [15.9.1](https://github.com/maevsi/sqitch/compare/15.9.0...15.9.1) (2026-12-19)
 
 ### Bug Fixes
