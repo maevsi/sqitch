@@ -93,6 +93,7 @@ GRANT USAGE ON SCHEMA vibetype_test TO vibetype_anonymous, vibetype_account;
 \i scenario/model/event_upload.sql
 \i scenario/model/events_organized.sql
 \i scenario/model/friendship.sql
+\i scenario/model/friendship_request.sql
 \i scenario/model/guest_claim_array.sql
 \i scenario/model/guest_companion.sql
 \i scenario/model/guest_contact_ids.sql

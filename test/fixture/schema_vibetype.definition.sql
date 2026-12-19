@@ -2184,6 +2184,214 @@ Returns event ids matching the given query by prefix, across every text search c
 
 
 --
+-- Name: friendship_request(uuid); Type: FUNCTION; Schema: vibetype; Owner: ci
+--
+
+CREATE FUNCTION vibetype.friendship_request(account_id uuid) RETURNS vibetype.friendship_status
+    LANGUAGE plpgsql STRICT SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE
+  _a_account_id UUID;
+  _b_account_id UUID;
+  _existing vibetype.friendship;
+  _invoker_account_id UUID := vibetype.invoker_account_id();
+BEGIN
+  IF (_invoker_account_id IS NULL) THEN
+    RAISE 'Unauthenticated!' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+
+  IF (friendship_request.account_id = _invoker_account_id) THEN
+    RAISE 'You cannot request a friendship with yourself!' USING ERRCODE = 'VTFSR';
+  END IF;
+
+  IF (friendship_request.account_id = ANY(vibetype_private.account_block_ids())) THEN
+    RETURN NULL;
+  END IF;
+
+  IF (_invoker_account_id < friendship_request.account_id) THEN
+    _a_account_id := _invoker_account_id;
+    _b_account_id := friendship_request.account_id;
+  ELSE
+    _a_account_id := friendship_request.account_id;
+    _b_account_id := _invoker_account_id;
+  END IF;
+
+  SELECT * INTO _existing FROM vibetype.friendship WHERE a_account_id = _a_account_id AND b_account_id = _b_account_id;
+
+  IF (FOUND) THEN
+    IF (_existing.status = 'requested' AND _existing.created_by <> _invoker_account_id) THEN
+      UPDATE vibetype.friendship SET status = 'accepted' WHERE id = _existing.id;
+      RETURN 'accepted'::vibetype.friendship_status;
+    END IF;
+
+    RETURN _existing.status;
+  END IF;
+
+  INSERT INTO vibetype.friendship (a_account_id, b_account_id, created_by)
+  VALUES (_a_account_id, _b_account_id, _invoker_account_id);
+
+  RETURN 'requested'::vibetype.friendship_status;
+END;
+$$;
+
+
+ALTER FUNCTION vibetype.friendship_request(account_id uuid) OWNER TO ci;
+
+--
+-- Name: FUNCTION friendship_request(account_id uuid); Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON FUNCTION vibetype.friendship_request(account_id uuid) IS 'Requests a friendship with the given account, or accepts the account''s own request to the invoker, and returns the resulting status. Returns `NULL` without creating anything when either side blocked the other.\n\nError codes:\n- **VTFSR** when the account is the invoker.';
+
+
+--
+-- Name: friendship_request_by_attendance(uuid); Type: FUNCTION; Schema: vibetype; Owner: ci
+--
+
+CREATE FUNCTION vibetype.friendship_request_by_attendance(attendance_id uuid) RETURNS vibetype.friendship_status
+    LANGUAGE plpgsql STRICT SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE
+  _contact_account_id UUID;
+  _contact_created_by UUID;
+  _contact_id UUID;
+  _event_created_by UUID;
+  _invoker_account_id UUID := vibetype.invoker_account_id();
+BEGIN
+  IF (_invoker_account_id IS NULL) THEN
+    RAISE 'Unauthenticated!' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+
+  IF (
+    NOT EXISTS (
+      SELECT 1
+      FROM json_array_elements_text(COALESCE(NULLIF(current_setting('jwt.claims.attendances', true), ''), '[]')::json) AS claimed
+      WHERE claimed = friendship_request_by_attendance.attendance_id::TEXT
+    )
+  ) THEN
+    RAISE 'Attendance not accessible!' USING ERRCODE = 'no_data_found';
+  END IF;
+
+  SELECT contact.account_id, contact.created_by, contact.id, event.created_by
+  INTO _contact_account_id, _contact_created_by, _contact_id, _event_created_by
+  FROM vibetype.attendance
+  JOIN vibetype.guest ON guest.id = attendance.guest_id
+  JOIN vibetype.event ON event.id = guest.event_id
+  JOIN vibetype.contact ON contact.id = guest.contact_id
+  WHERE attendance.id = friendship_request_by_attendance.attendance_id;
+
+  IF (NOT FOUND) THEN
+    RAISE 'Attendance not accessible!' USING ERRCODE = 'no_data_found';
+  END IF;
+
+  IF (
+    _event_created_by = ANY(vibetype_private.account_block_ids())
+    OR _contact_created_by = ANY(vibetype_private.account_block_ids())
+  ) THEN
+    RETURN NULL;
+  END IF;
+
+  IF (_contact_account_id IS NOT NULL) THEN
+    RETURN vibetype.friendship_request(_contact_account_id);
+  END IF;
+
+  INSERT INTO vibetype_private.friendship_pending (account_id, contact_id)
+  VALUES (_invoker_account_id, _contact_id)
+  ON CONFLICT DO NOTHING;
+
+  RETURN NULL;
+END;
+$$;
+
+
+ALTER FUNCTION vibetype.friendship_request_by_attendance(attendance_id uuid) OWNER TO ci;
+
+--
+-- Name: FUNCTION friendship_request_by_attendance(attendance_id uuid); Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON FUNCTION vibetype.friendship_request_by_attendance(attendance_id uuid) IS 'Requests a friendship with the guest behind an attendance of the session''s attendance claims, without revealing the guest''s contact. Stores a pending request when the guest has no account yet, which becomes a friendship request once the contact is linked to an account. Returns `NULL` for a pending request or when either side blocked the other.\n\nError codes:\n- **P0002** when the attendance is not in the attendance claims.\n- **VTFSR** when the guest is the invoker.';
+
+
+--
+-- Name: friendship_status_by_attendance(uuid); Type: FUNCTION; Schema: vibetype; Owner: ci
+--
+
+CREATE FUNCTION vibetype.friendship_status_by_attendance(attendance_id uuid) RETURNS vibetype.friendship_status
+    LANGUAGE plpgsql STABLE STRICT SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE
+  _contact_account_id UUID;
+  _contact_created_by UUID;
+  _contact_id UUID;
+  _event_created_by UUID;
+  _invoker_account_id UUID := vibetype.invoker_account_id();
+BEGIN
+  IF (_invoker_account_id IS NULL) THEN
+    RAISE 'Unauthenticated!' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+
+  IF (
+    NOT EXISTS (
+      SELECT 1
+      FROM json_array_elements_text(COALESCE(NULLIF(current_setting('jwt.claims.attendances', true), ''), '[]')::json) AS claimed
+      WHERE claimed = friendship_status_by_attendance.attendance_id::TEXT
+    )
+  ) THEN
+    RAISE 'Attendance not accessible!' USING ERRCODE = 'no_data_found';
+  END IF;
+
+  SELECT contact.account_id, contact.created_by, contact.id, event.created_by
+  INTO _contact_account_id, _contact_created_by, _contact_id, _event_created_by
+  FROM vibetype.attendance
+  JOIN vibetype.guest ON guest.id = attendance.guest_id
+  JOIN vibetype.event ON event.id = guest.event_id
+  JOIN vibetype.contact ON contact.id = guest.contact_id
+  WHERE attendance.id = friendship_status_by_attendance.attendance_id;
+
+  IF (NOT FOUND) THEN
+    RAISE 'Attendance not accessible!' USING ERRCODE = 'no_data_found';
+  END IF;
+
+  IF (
+    _event_created_by = ANY(vibetype_private.account_block_ids())
+    OR _contact_created_by = ANY(vibetype_private.account_block_ids())
+    OR _contact_account_id = ANY(vibetype_private.account_block_ids())
+  ) THEN
+    RETURN NULL;
+  END IF;
+
+  IF (_contact_account_id IS NOT NULL) THEN
+    RETURN (
+      SELECT status
+      FROM vibetype.friendship
+      WHERE a_account_id = LEAST(_invoker_account_id, _contact_account_id)
+        AND b_account_id = GREATEST(_invoker_account_id, _contact_account_id)
+    );
+  END IF;
+
+  IF (EXISTS (SELECT 1 FROM vibetype_private.friendship_pending WHERE account_id = _invoker_account_id AND contact_id = _contact_id)) THEN
+    RETURN 'requested'::vibetype.friendship_status;
+  END IF;
+
+  RETURN NULL;
+END;
+$$;
+
+
+ALTER FUNCTION vibetype.friendship_status_by_attendance(attendance_id uuid) OWNER TO ci;
+
+--
+-- Name: FUNCTION friendship_status_by_attendance(attendance_id uuid); Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON FUNCTION vibetype.friendship_status_by_attendance(attendance_id uuid) IS 'Returns the invoker''s friendship status with the guest behind an attendance of the session''s attendance claims, `requested` for a pending request and `NULL` otherwise.\n\nError codes:\n- **P0002** when the attendance is not in the attendance claims.';
+
+
+--
 -- Name: guest_claim_array(); Type: FUNCTION; Schema: vibetype; Owner: ci
 --
 
@@ -4178,6 +4386,110 @@ ALTER FUNCTION vibetype_private.trigger_audit_log_enable_multiple() OWNER TO ci;
 --
 
 COMMENT ON FUNCTION vibetype_private.trigger_audit_log_enable_multiple() IS 'Function enabling all audit log triggers that are currently disabled.';
+
+
+--
+-- Name: trigger_contact_friendship_pending_promote(); Type: FUNCTION; Schema: vibetype_private; Owner: ci
+--
+
+CREATE FUNCTION vibetype_private.trigger_contact_friendship_pending_promote() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+BEGIN
+  INSERT INTO vibetype.friendship (a_account_id, b_account_id, created_by)
+  SELECT
+    LEAST(pending.account_id, NEW.account_id),
+    GREATEST(pending.account_id, NEW.account_id),
+    pending.account_id
+  FROM vibetype_private.friendship_pending pending
+  WHERE pending.contact_id = NEW.id
+    AND pending.account_id <> NEW.account_id
+    AND NOT EXISTS (
+      SELECT 1
+      FROM vibetype.account_block
+      WHERE (created_by = pending.account_id AND blocked_account_id = NEW.account_id)
+        OR (created_by = NEW.account_id AND blocked_account_id = pending.account_id)
+    )
+  ON CONFLICT (a_account_id, b_account_id) DO NOTHING;
+
+  DELETE FROM vibetype_private.friendship_pending WHERE contact_id = NEW.id;
+
+  RETURN NULL;
+END;
+$$;
+
+
+ALTER FUNCTION vibetype_private.trigger_contact_friendship_pending_promote() OWNER TO ci;
+
+--
+-- Name: FUNCTION trigger_contact_friendship_pending_promote(); Type: COMMENT; Schema: vibetype_private; Owner: ci
+--
+
+COMMENT ON FUNCTION vibetype_private.trigger_contact_friendship_pending_promote() IS 'Turns the pending friendship requests to a contact into friendship requests once the contact is linked to an account, unless either side blocked the other.';
+
+
+--
+-- Name: trigger_friendship_notification(); Type: FUNCTION; Schema: vibetype_private; Owner: ci
+--
+
+CREATE FUNCTION vibetype_private.trigger_friendship_notification() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE
+  _channel TEXT;
+  _recipient_account_id UUID;
+  _sender_account_id UUID;
+BEGIN
+  IF (TG_OP = 'INSERT') THEN
+    _channel := 'friendship_requested';
+    _sender_account_id := NEW.created_by;
+    _recipient_account_id := CASE WHEN NEW.created_by = NEW.a_account_id THEN NEW.b_account_id ELSE NEW.a_account_id END;
+  ELSE
+    _channel := 'friendship_accepted';
+    _recipient_account_id := NEW.created_by;
+    _sender_account_id := CASE WHEN NEW.created_by = NEW.a_account_id THEN NEW.b_account_id ELSE NEW.a_account_id END;
+  END IF;
+
+  INSERT INTO vibetype_private.notification (channel, payload)
+  SELECT
+    _channel,
+    jsonb_pretty(jsonb_build_object(
+      'data', jsonb_build_object(
+        'friendship_id', NEW.id,
+        'recipient', jsonb_build_object(
+          'account_id', recipient.id,
+          'email_address', recipient_private.email_address,
+          'username', recipient.username
+        ),
+        'sender', jsonb_build_object(
+          'account_id', sender.id,
+          'username', sender.username
+        )
+      ),
+      'template', jsonb_build_object('language', COALESCE(
+        (SELECT contact.language::TEXT FROM vibetype.contact WHERE contact.account_id = recipient.id AND contact.created_by = recipient.id),
+        'en'
+      ))
+    ))
+  FROM vibetype.account recipient
+  JOIN vibetype_private.account recipient_private ON recipient_private.id = recipient.id
+  JOIN vibetype.account sender ON sender.id = _sender_account_id
+  WHERE recipient.id = _recipient_account_id;
+
+  RETURN NULL;
+END;
+$$;
+
+
+ALTER FUNCTION vibetype_private.trigger_friendship_notification() OWNER TO ci;
+
+--
+-- Name: FUNCTION trigger_friendship_notification(); Type: COMMENT; Schema: vibetype_private; Owner: ci
+--
+
+COMMENT ON FUNCTION vibetype_private.trigger_friendship_notification() IS 'Adds a notification for the channel `friendship_requested` to the recipient of a new friendship request, and for `friendship_accepted` to the requester of an accepted one. The language is the one of the recipient''s own contact, `en` without one.';
 
 
 --
@@ -6387,6 +6699,47 @@ COMMENT ON COLUMN vibetype_private.event_search_vector.search_vector IS 'A vecto
 
 
 --
+-- Name: friendship_pending; Type: TABLE; Schema: vibetype_private; Owner: ci
+--
+
+CREATE TABLE vibetype_private.friendship_pending (
+    account_id uuid NOT NULL,
+    contact_id uuid NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+ALTER TABLE vibetype_private.friendship_pending OWNER TO ci;
+
+--
+-- Name: TABLE friendship_pending; Type: COMMENT; Schema: vibetype_private; Owner: ci
+--
+
+COMMENT ON TABLE vibetype_private.friendship_pending IS 'Friendship requests from an account to a contact that has no account yet.';
+
+
+--
+-- Name: COLUMN friendship_pending.account_id; Type: COMMENT; Schema: vibetype_private; Owner: ci
+--
+
+COMMENT ON COLUMN vibetype_private.friendship_pending.account_id IS 'The requesting account.';
+
+
+--
+-- Name: COLUMN friendship_pending.contact_id; Type: COMMENT; Schema: vibetype_private; Owner: ci
+--
+
+COMMENT ON COLUMN vibetype_private.friendship_pending.contact_id IS 'The contact that is requested.';
+
+
+--
+-- Name: COLUMN friendship_pending.created_at; Type: COMMENT; Schema: vibetype_private; Owner: ci
+--
+
+COMMENT ON COLUMN vibetype_private.friendship_pending.created_at IS 'The timestamp of the request.';
+
+
+--
 -- Name: jwt; Type: TABLE; Schema: vibetype_private; Owner: ci
 --
 
@@ -7120,6 +7473,14 @@ ALTER TABLE ONLY vibetype_private.event_search_vector
 
 
 --
+-- Name: friendship_pending friendship_pending_pkey; Type: CONSTRAINT; Schema: vibetype_private; Owner: ci
+--
+
+ALTER TABLE ONLY vibetype_private.friendship_pending
+    ADD CONSTRAINT friendship_pending_pkey PRIMARY KEY (account_id, contact_id);
+
+
+--
 -- Name: jwt jwt_pkey; Type: CONSTRAINT; Schema: vibetype_private; Owner: ci
 --
 
@@ -7670,6 +8031,20 @@ COMMENT ON INDEX vibetype_private.idx_event_search_vector IS 'GIN index on the s
 
 
 --
+-- Name: idx_friendship_pending_contact_id; Type: INDEX; Schema: vibetype_private; Owner: ci
+--
+
+CREATE INDEX idx_friendship_pending_contact_id ON vibetype_private.friendship_pending USING btree (contact_id);
+
+
+--
+-- Name: INDEX idx_friendship_pending_contact_id; Type: COMMENT; Schema: vibetype_private; Owner: ci
+--
+
+COMMENT ON INDEX vibetype_private.idx_friendship_pending_contact_id IS 'B-Tree index to optimize lookups by contact.';
+
+
+--
 -- Name: idx_jwt_subject; Type: INDEX; Schema: vibetype_private; Owner: ci
 --
 
@@ -7733,6 +8108,13 @@ CREATE TRIGGER feedback_deadline_update BEFORE UPDATE OF feedback ON vibetype.gu
 
 
 --
+-- Name: contact friendship_pending_promote; Type: TRIGGER; Schema: vibetype; Owner: ci
+--
+
+CREATE TRIGGER friendship_pending_promote AFTER UPDATE OF account_id ON vibetype.contact FOR EACH ROW WHEN (((old.account_id IS NULL) AND (new.account_id IS NOT NULL))) EXECUTE FUNCTION vibetype_private.trigger_contact_friendship_pending_promote();
+
+
+--
 -- Name: guest guest_count_delete; Type: TRIGGER; Schema: vibetype; Owner: ci
 --
 
@@ -7758,6 +8140,20 @@ CREATE TRIGGER guest_count_update AFTER UPDATE ON vibetype.guest REFERENCING OLD
 --
 
 CREATE TRIGGER insert BEFORE INSERT ON vibetype.upload FOR EACH ROW EXECUTE FUNCTION vibetype.trigger_upload_insert();
+
+
+--
+-- Name: friendship notification_accepted; Type: TRIGGER; Schema: vibetype; Owner: ci
+--
+
+CREATE TRIGGER notification_accepted AFTER UPDATE OF status ON vibetype.friendship FOR EACH ROW WHEN (((old.status IS DISTINCT FROM new.status) AND (new.status = 'accepted'::vibetype.friendship_status))) EXECUTE FUNCTION vibetype_private.trigger_friendship_notification();
+
+
+--
+-- Name: friendship notification_requested; Type: TRIGGER; Schema: vibetype; Owner: ci
+--
+
+CREATE TRIGGER notification_requested AFTER INSERT ON vibetype.friendship FOR EACH ROW EXECUTE FUNCTION vibetype_private.trigger_friendship_notification();
 
 
 --
@@ -8359,6 +8755,22 @@ ALTER TABLE ONLY vibetype_private.event_search_vector
 
 
 --
+-- Name: friendship_pending friendship_pending_account_id_fkey; Type: FK CONSTRAINT; Schema: vibetype_private; Owner: ci
+--
+
+ALTER TABLE ONLY vibetype_private.friendship_pending
+    ADD CONSTRAINT friendship_pending_account_id_fkey FOREIGN KEY (account_id) REFERENCES vibetype.account(id) ON DELETE CASCADE;
+
+
+--
+-- Name: friendship_pending friendship_pending_contact_id_fkey; Type: FK CONSTRAINT; Schema: vibetype_private; Owner: ci
+--
+
+ALTER TABLE ONLY vibetype_private.friendship_pending
+    ADD CONSTRAINT friendship_pending_contact_id_fkey FOREIGN KEY (contact_id) REFERENCES vibetype.contact(id) ON DELETE CASCADE;
+
+
+--
 -- Name: jwt jwt_subject_fkey; Type: FK CONSTRAINT; Schema: vibetype_private; Owner: ci
 --
 
@@ -8836,28 +9248,43 @@ CREATE POLICY event_upload_select ON vibetype.event_upload FOR SELECT USING ((EX
 ALTER TABLE vibetype.friendship ENABLE ROW LEVEL SECURITY;
 
 --
--- Name: friendship friendship_existing; Type: POLICY; Schema: vibetype; Owner: ci
+-- Name: friendship friendship_delete; Type: POLICY; Schema: vibetype; Owner: ci
 --
 
-CREATE POLICY friendship_existing ON vibetype.friendship USING ((((vibetype.invoker_account_id() = a_account_id) AND (NOT (EXISTS ( SELECT 1
-   FROM unnest(( SELECT vibetype_private.account_block_ids() AS account_block_ids)) b(b)
-  WHERE (b.b = friendship.b_account_id))))) OR ((vibetype.invoker_account_id() = b_account_id) AND (NOT (EXISTS ( SELECT 1
-   FROM unnest(( SELECT vibetype_private.account_block_ids() AS account_block_ids)) b(b)
-  WHERE (b.b = friendship.a_account_id))))))) WITH CHECK (false);
+CREATE POLICY friendship_delete ON vibetype.friendship FOR DELETE USING (((vibetype.invoker_account_id() = a_account_id) OR (vibetype.invoker_account_id() = b_account_id)));
 
 
 --
 -- Name: friendship friendship_insert; Type: POLICY; Schema: vibetype; Owner: ci
 --
 
-CREATE POLICY friendship_insert ON vibetype.friendship FOR INSERT WITH CHECK ((created_by = vibetype.invoker_account_id()));
+CREATE POLICY friendship_insert ON vibetype.friendship FOR INSERT WITH CHECK (((created_by = vibetype.invoker_account_id()) AND (status = 'requested'::vibetype.friendship_status) AND (((vibetype.invoker_account_id() = a_account_id) AND (NOT (EXISTS ( SELECT 1
+   FROM unnest(( SELECT vibetype_private.account_block_ids() AS account_block_ids)) b(b)
+  WHERE (b.b = friendship.b_account_id))))) OR ((vibetype.invoker_account_id() = b_account_id) AND (NOT (EXISTS ( SELECT 1
+   FROM unnest(( SELECT vibetype_private.account_block_ids() AS account_block_ids)) b(b)
+  WHERE (b.b = friendship.a_account_id))))))));
+
+
+--
+-- Name: friendship friendship_select; Type: POLICY; Schema: vibetype; Owner: ci
+--
+
+CREATE POLICY friendship_select ON vibetype.friendship FOR SELECT USING ((((vibetype.invoker_account_id() = a_account_id) AND (NOT (EXISTS ( SELECT 1
+   FROM unnest(( SELECT vibetype_private.account_block_ids() AS account_block_ids)) b(b)
+  WHERE (b.b = friendship.b_account_id))))) OR ((vibetype.invoker_account_id() = b_account_id) AND (NOT (EXISTS ( SELECT 1
+   FROM unnest(( SELECT vibetype_private.account_block_ids() AS account_block_ids)) b(b)
+  WHERE (b.b = friendship.a_account_id)))))));
 
 
 --
 -- Name: friendship friendship_update; Type: POLICY; Schema: vibetype; Owner: ci
 --
 
-CREATE POLICY friendship_update ON vibetype.friendship FOR UPDATE USING ((status = 'requested'::vibetype.friendship_status)) WITH CHECK (((status = 'accepted'::vibetype.friendship_status) AND (updated_by = vibetype.invoker_account_id())));
+CREATE POLICY friendship_update ON vibetype.friendship FOR UPDATE USING (((status = 'requested'::vibetype.friendship_status) AND (created_by <> vibetype.invoker_account_id()) AND (((vibetype.invoker_account_id() = a_account_id) AND (NOT (EXISTS ( SELECT 1
+   FROM unnest(( SELECT vibetype_private.account_block_ids() AS account_block_ids)) b(b)
+  WHERE (b.b = friendship.b_account_id))))) OR ((vibetype.invoker_account_id() = b_account_id) AND (NOT (EXISTS ( SELECT 1
+   FROM unnest(( SELECT vibetype_private.account_block_ids() AS account_block_ids)) b(b)
+  WHERE (b.b = friendship.a_account_id)))))))) WITH CHECK (((status = 'accepted'::vibetype.friendship_status) AND (created_by <> vibetype.invoker_account_id()) AND (updated_by = vibetype.invoker_account_id())));
 
 
 --
@@ -9747,6 +10174,30 @@ GRANT ALL ON FUNCTION vibetype.event_search_rank(query text) TO vibetype_account
 
 
 --
+-- Name: FUNCTION friendship_request(account_id uuid); Type: ACL; Schema: vibetype; Owner: ci
+--
+
+REVOKE ALL ON FUNCTION vibetype.friendship_request(account_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION vibetype.friendship_request(account_id uuid) TO vibetype_account;
+
+
+--
+-- Name: FUNCTION friendship_request_by_attendance(attendance_id uuid); Type: ACL; Schema: vibetype; Owner: ci
+--
+
+REVOKE ALL ON FUNCTION vibetype.friendship_request_by_attendance(attendance_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION vibetype.friendship_request_by_attendance(attendance_id uuid) TO vibetype_account;
+
+
+--
+-- Name: FUNCTION friendship_status_by_attendance(attendance_id uuid); Type: ACL; Schema: vibetype; Owner: ci
+--
+
+REVOKE ALL ON FUNCTION vibetype.friendship_status_by_attendance(attendance_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION vibetype.friendship_status_by_attendance(attendance_id uuid) TO vibetype_account;
+
+
+--
 -- Name: FUNCTION guest_claim_array(); Type: ACL; Schema: vibetype; Owner: ci
 --
 
@@ -10120,6 +10571,20 @@ REVOKE ALL ON FUNCTION vibetype_private.trigger_audit_log_enable(schema_name tex
 --
 
 REVOKE ALL ON FUNCTION vibetype_private.trigger_audit_log_enable_multiple() FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION trigger_contact_friendship_pending_promote(); Type: ACL; Schema: vibetype_private; Owner: ci
+--
+
+REVOKE ALL ON FUNCTION vibetype_private.trigger_contact_friendship_pending_promote() FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION trigger_friendship_notification(); Type: ACL; Schema: vibetype_private; Owner: ci
+--
+
+REVOKE ALL ON FUNCTION vibetype_private.trigger_friendship_notification() FROM PUBLIC;
 
 
 --

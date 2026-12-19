@@ -160,3 +160,72 @@ BEGIN
 END $$ LANGUAGE plpgsql SECURITY DEFINER;
 
 GRANT EXECUTE ON FUNCTION vibetype_test.friendship_account_ids_test(TEXT, UUID, UUID[]) TO vibetype_account;
+
+
+CREATE OR REPLACE FUNCTION vibetype_test.friendship_count()
+RETURNS BIGINT
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path = pg_catalog, public, pg_temp
+    AS $$
+  SELECT count(*) FROM vibetype.friendship;
+$$;
+
+GRANT EXECUTE ON FUNCTION vibetype_test.friendship_count() TO vibetype_account;
+
+
+CREATE OR REPLACE FUNCTION vibetype_test.friendship_exists(
+  _requester UUID,
+  _other UUID,
+  _status TEXT
+) RETURNS BOOLEAN
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path = pg_catalog, public, pg_temp
+    AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM vibetype.friendship
+    WHERE created_by = _requester
+      AND status = _status::vibetype.friendship_status
+      AND a_account_id = LEAST(_requester, _other)
+      AND b_account_id = GREATEST(_requester, _other)
+  );
+$$;
+
+GRANT EXECUTE ON FUNCTION vibetype_test.friendship_exists(UUID, UUID, TEXT) TO vibetype_account;
+
+
+CREATE OR REPLACE FUNCTION vibetype_test.friendship_pending_count(_contact_id UUID)
+RETURNS BIGINT
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path = pg_catalog, public, pg_temp
+    AS $$
+  SELECT count(*) FROM vibetype_private.friendship_pending WHERE _contact_id IS NULL OR contact_id = _contact_id;
+$$;
+
+GRANT EXECUTE ON FUNCTION vibetype_test.friendship_pending_count(UUID) TO vibetype_account;
+
+
+CREATE OR REPLACE FUNCTION vibetype_test.friendship_notification_payload(
+  _channel TEXT,
+  _recipient_account_id UUID
+) RETURNS JSONB
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path = pg_catalog, public, pg_temp
+    AS $$
+  SELECT payload::JSONB
+  FROM vibetype_private.notification
+  WHERE channel = _channel
+    AND payload::JSONB #>> '{data,recipient,account_id}' = _recipient_account_id::TEXT;
+$$;
+
+GRANT EXECUTE ON FUNCTION vibetype_test.friendship_notification_payload(TEXT, UUID) TO vibetype_account;
+
+
+CREATE OR REPLACE FUNCTION vibetype_test.friendship_notification_count()
+RETURNS BIGINT
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path = pg_catalog, public, pg_temp
+    AS $$
+  SELECT count(*) FROM vibetype_private.notification WHERE channel LIKE 'friendship\_%';
+$$;
+
+GRANT EXECUTE ON FUNCTION vibetype_test.friendship_notification_count() TO vibetype_account;
