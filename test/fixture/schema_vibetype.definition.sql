@@ -2466,10 +2466,7 @@ Error codes:
 CREATE FUNCTION vibetype.invoker_account_id() RETURNS uuid
     LANGUAGE sql STABLE
     AS $$
-  SELECT CASE
-    WHEN current_setting('jwt.claims.role', true) = 'vibetype_app' THEN NULL
-    ELSE NULLIF(current_setting('jwt.claims.sub', true), '')::UUID
-  END;
+  SELECT NULLIF(current_setting('jwt.claims.sub', true), '')::UUID;
 $$;
 
 
@@ -2479,7 +2476,7 @@ ALTER FUNCTION vibetype.invoker_account_id() OWNER TO ci;
 -- Name: FUNCTION invoker_account_id(); Type: COMMENT; Schema: vibetype; Owner: ci
 --
 
-COMMENT ON FUNCTION vibetype.invoker_account_id() IS 'Returns the session''s account id, or NULL for an app token.';
+COMMENT ON FUNCTION vibetype.invoker_account_id() IS 'Returns the session''s account id.';
 
 
 --
