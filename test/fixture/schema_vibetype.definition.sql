@@ -69,6 +69,26 @@ COMMENT ON TYPE vibetype.achievement_type IS 'Achievements that can be unlocked 
 
 
 --
+-- Name: attendance_guest; Type: TYPE; Schema: vibetype; Owner: ci
+--
+
+CREATE TYPE vibetype.attendance_guest AS (
+	first_name text,
+	account_id uuid,
+	username text
+);
+
+
+ALTER TYPE vibetype.attendance_guest OWNER TO ci;
+
+--
+-- Name: TYPE attendance_guest; Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON TYPE vibetype.attendance_guest IS 'The public part of the guest behind an attendance: the first name of the guest''s contact and the guest''s account, if any.';
+
+
+--
 -- Name: email_address; Type: DOMAIN; Schema: vibetype; Owner: ci
 --
 
@@ -996,6 +1016,41 @@ ALTER FUNCTION vibetype.attendance_guard() OWNER TO ci;
 --
 
 COMMENT ON FUNCTION vibetype.attendance_guard() IS 'Ensures that checking out can happen only once.';
+
+
+--
+-- Name: attendance_guest(uuid); Type: FUNCTION; Schema: vibetype; Owner: ci
+--
+
+CREATE FUNCTION vibetype.attendance_guest(attendance_id uuid) RETURNS vibetype.attendance_guest
+    LANGUAGE sql STABLE STRICT SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+  SELECT contact.first_name, account.id, account.username
+  FROM vibetype.attendance
+  JOIN vibetype.guest ON guest.id = attendance.guest_id
+  JOIN vibetype.event ON event.id = guest.event_id
+  JOIN vibetype.contact ON contact.id = COALESCE(attendance.contact_id, guest.contact_id)
+  LEFT JOIN vibetype.account ON account.id = contact.account_id AND account.email_address_verified
+  WHERE attendance.id = attendance_guest.attendance_id
+    AND (
+      attendance.id = ANY(vibetype.attendance_claim_array())
+      OR guest.id = ANY(vibetype.guest_claim_array())
+      OR event.created_by = vibetype.invoker_account_id()
+    )
+    AND NOT (event.created_by = ANY(vibetype_private.account_block_ids()))
+    AND NOT (contact.created_by = ANY(vibetype_private.account_block_ids()))
+    AND (contact.account_id IS NULL OR NOT (contact.account_id = ANY(vibetype_private.account_block_ids())))
+$$;
+
+
+ALTER FUNCTION vibetype.attendance_guest(attendance_id uuid) OWNER TO ci;
+
+--
+-- Name: FUNCTION attendance_guest(attendance_id uuid); Type: COMMENT; Schema: vibetype; Owner: ci
+--
+
+COMMENT ON FUNCTION vibetype.attendance_guest(attendance_id uuid) IS 'Returns the first name and account of the guest behind an attendance, without revealing the rest of the guest''s contact. Returns nothing unless the attendance is in the attendance claims, its guest is in the guest claims, or the invoker organizes the event, and nothing when an account block exists between the invoker and the event organizer, the contact''s creator or the guest''s account.';
 
 
 --
@@ -9746,6 +9801,15 @@ GRANT ALL ON FUNCTION vibetype.attendance_claim_array() TO vibetype_anonymous;
 REVOKE ALL ON FUNCTION vibetype.attendance_guard() FROM PUBLIC;
 GRANT ALL ON FUNCTION vibetype.attendance_guard() TO vibetype_anonymous;
 GRANT ALL ON FUNCTION vibetype.attendance_guard() TO vibetype_account;
+
+
+--
+-- Name: FUNCTION attendance_guest(attendance_id uuid); Type: ACL; Schema: vibetype; Owner: ci
+--
+
+REVOKE ALL ON FUNCTION vibetype.attendance_guest(attendance_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION vibetype.attendance_guest(attendance_id uuid) TO vibetype_account;
+GRANT ALL ON FUNCTION vibetype.attendance_guest(attendance_id uuid) TO vibetype_anonymous;
 
 
 --
