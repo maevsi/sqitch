@@ -39,7 +39,7 @@ COPY ./src ./
 ###########################
 # Alpine packages no sqitch (https://github.com/sqitchers/sqitch/issues/351#issuecomment-614153859), so it comes from CPAN.
 # Its dependencies come from Alpine where packaged, as compiling them from CPAN takes minutes, which leaves a few pure-Perl ones for cpanm.
-FROM ghcr.io/maevsi/postgres:2.0.4@sha256:f19778b32d15d8a9bbe12583b4a965cb9ac6b71ff4a10b5277c8187c8f7fa0c1 AS postgres-base
+FROM ghcr.io/maevsi/postgres:2.0.6@sha256:3c10077caaa2c576d49db4d03cf0d9177b01fcbf6448796df51483b5e6de26af AS postgres-base
 
 ENV POSTGRES_DB=ci_database
 # hadolint ignore=DL3064
