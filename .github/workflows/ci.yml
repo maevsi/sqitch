@@ -19,14 +19,14 @@ concurrency:
 jobs:
   ci-optimization:
     name: CI optimization
-    uses: dargmuesli/github-actions/.github/workflows/ci-optimization.yml@03564fa089f5e088bdc242f4151f80fabccfd3d4 # 5.12.0
+    uses: dargmuesli/github-actions/.github/workflows/ci-optimization.yml@d0c281129a3773ad560687f17cf00200a2d2c00a # 5.12.1
     permissions:
       pull-requests: read
   release_semantic_dry:
     needs: ci-optimization
     if: needs.ci-optimization.outputs.continue == 'true'
     name: Release (semantic, dry)
-    uses: dargmuesli/github-actions/.github/workflows/release-semantic.yml@03564fa089f5e088bdc242f4151f80fabccfd3d4 # 5.12.0
+    uses: dargmuesli/github-actions/.github/workflows/release-semantic.yml@d0c281129a3773ad560687f17cf00200a2d2c00a # 5.12.1
     permissions:
       contents: write
       id-token: write
@@ -36,7 +36,7 @@ jobs:
       DRY_RUN: true
   build:
     name: Build
-    uses: dargmuesli/github-actions/.github/workflows/docker.yml@03564fa089f5e088bdc242f4151f80fabccfd3d4 # 5.12.0
+    uses: dargmuesli/github-actions/.github/workflows/docker.yml@d0c281129a3773ad560687f17cf00200a2d2c00a # 5.12.1
     needs: release_semantic_dry
     permissions:
       attestations: write
@@ -49,7 +49,7 @@ jobs:
   release_semantic:
     needs: build
     name: Release (semantic)
-    uses: dargmuesli/github-actions/.github/workflows/release-semantic.yml@03564fa089f5e088bdc242f4151f80fabccfd3d4 # 5.12.0
+    uses: dargmuesli/github-actions/.github/workflows/release-semantic.yml@d0c281129a3773ad560687f17cf00200a2d2c00a # 5.12.1
     permissions:
       contents: write
       id-token: write
