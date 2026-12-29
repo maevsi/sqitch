@@ -8948,6 +8948,7 @@ CREATE POLICY rate_limit_select_grafana ON vibetype_private.rate_limit FOR SELEC
 
 GRANT USAGE ON SCHEMA vibetype TO vibetype_anonymous;
 GRANT USAGE ON SCHEMA vibetype TO vibetype_account;
+GRANT USAGE ON SCHEMA vibetype TO debezium;
 GRANT USAGE ON SCHEMA vibetype TO reccoom;
 GRANT USAGE ON SCHEMA vibetype TO vibetype;
 
@@ -8956,6 +8957,7 @@ GRANT USAGE ON SCHEMA vibetype TO vibetype;
 -- Name: SCHEMA vibetype_private; Type: ACL; Schema: -; Owner: ci
 --
 
+GRANT USAGE ON SCHEMA vibetype_private TO debezium;
 GRANT USAGE ON SCHEMA vibetype_private TO grafana;
 GRANT USAGE ON SCHEMA vibetype_private TO vibetype;
 
@@ -9319,6 +9321,7 @@ GRANT ALL ON FUNCTION vibetype.create_guests(event_id uuid, contact_ids uuid[]) 
 
 GRANT SELECT ON TABLE vibetype.event TO vibetype_anonymous;
 GRANT SELECT,DELETE ON TABLE vibetype.event TO vibetype_account;
+GRANT SELECT ON TABLE vibetype.event TO debezium;
 GRANT SELECT ON TABLE vibetype.event TO reccoom;
 
 
@@ -10200,6 +10203,7 @@ GRANT SELECT,INSERT ON TABLE vibetype.report TO vibetype_account;
 -- Name: TABLE upload; Type: ACL; Schema: vibetype; Owner: ci
 --
 
+GRANT SELECT ON TABLE vibetype.upload TO debezium;
 GRANT SELECT ON TABLE vibetype.upload TO vibetype_anonymous;
 GRANT SELECT,DELETE ON TABLE vibetype.upload TO vibetype_account;
 GRANT SELECT,UPDATE ON TABLE vibetype.upload TO vibetype;
@@ -10294,6 +10298,13 @@ GRANT SELECT ON TABLE vibetype_private.achievement_code TO vibetype;
 --
 
 GRANT SELECT,INSERT,UPDATE ON TABLE vibetype_private.email TO vibetype;
+
+
+--
+-- Name: TABLE notification; Type: ACL; Schema: vibetype_private; Owner: ci
+--
+
+GRANT SELECT ON TABLE vibetype_private.notification TO debezium;
 
 
 --

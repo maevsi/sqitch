@@ -80,6 +80,8 @@ function docker_sudo() {
 docker_sudo run --rm --network host \
     --mount "type=bind,src=$THIS,dst=/repo" \
     --mount "type=bind,src=$HOME,dst=$homedst" \
+    --mount "type=bind,src=$SECRETS/postgres-role-service-debezium-password,dst=/run/secrets/postgres-role-service-debezium-password" \
+    --mount "type=bind,src=$SECRETS/postgres-role-service-debezium-username,dst=/run/secrets/postgres-role-service-debezium-username" \
     --mount "type=bind,src=$SECRETS/postgres-role-service-gizmosql-password,dst=/run/secrets/postgres-role-service-gizmosql-password" \
     --mount "type=bind,src=$SECRETS/postgres-role-service-gizmosql-username,dst=/run/secrets/postgres-role-service-gizmosql-username" \
     --mount "type=bind,src=$SECRETS/postgres-role-service-grafana-password,dst=/run/secrets/postgres-role-service-grafana-password" \
