@@ -25,4 +25,7 @@ COMMENT ON COLUMN vibetype.upload.created_by IS 'The uploader''s account id.';
 
 ALTER TABLE vibetype.upload REPLICA IDENTITY FULL;
 
+\set role_service_debezium_username `cat /run/secrets/postgres-role-service-debezium-username`
+GRANT SELECT ON TABLE vibetype.upload TO :role_service_debezium_username;
+
 COMMIT;

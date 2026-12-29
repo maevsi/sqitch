@@ -1,5 +1,6 @@
 BEGIN;
 
+\set role_service_debezium_username `cat /run/secrets/postgres-role-service-debezium-username`
 \set role_service_reccoom_username `cat /run/secrets/postgres-role-service-reccoom-username`
 
 GRANT SELECT ON TABLE vibetype.event TO vibetype_anonymous;
@@ -14,7 +15,7 @@ GRANT UPDATE (
   id, address_id, description, "end", feedback_deadline, guest_count_maximum, invitation_text, is_archived, is_in_person, is_remote,
   language, name, published_at, slug, start, time_zone, url, visibility, created_at, created_by
 ) ON TABLE vibetype.event TO vibetype_account;
-GRANT SELECT ON TABLE vibetype.event TO :role_service_reccoom_username;
+GRANT SELECT ON TABLE vibetype.event TO :role_service_debezium_username, :role_service_reccoom_username;
 
 ALTER TABLE vibetype.event ENABLE ROW LEVEL SECURITY;
 

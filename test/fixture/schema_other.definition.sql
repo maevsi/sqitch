@@ -696,6 +696,22 @@ ALTER TABLE ONLY sqitch.tags
 
 
 --
+-- Name: dbz_publication; Type: PUBLICATION; Schema: -; Owner: ci
+--
+
+CREATE PUBLICATION dbz_publication FOR ALL TABLES WITH (publish = 'insert, update, delete, truncate');
+
+
+ALTER PUBLICATION dbz_publication OWNER TO ci;
+
+--
+-- Name: PUBLICATION dbz_publication; Type: COMMENT; Schema: -; Owner: ci
+--
+
+COMMENT ON PUBLICATION dbz_publication IS 'The changes that the change data capture receives.';
+
+
+--
 -- Name: FUNCTION gtrgm_in(cstring); Type: ACL; Schema: public; Owner: ci
 --
 

@@ -1,0 +1,5 @@
+BEGIN;
+
+DROP PUBLICATION dbz_publication;
+
+COMMIT;

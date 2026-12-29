@@ -62,6 +62,7 @@ RUN apt-get update \
     postgresql-18-postgis-3-scripts \
     sqitch="${SQITCH_VERSION}" \
   && mkdir -p /run/secrets \
+  && echo "debezium"      > /run/secrets/postgres-role-service-debezium-username \
   && echo "gizmosql"      > /run/secrets/postgres-role-service-gizmosql-username \
   && echo "grafana"       > /run/secrets/postgres-role-service-grafana-username \
   && echo "postgres"      > /run/secrets/postgres-password \
@@ -70,6 +71,7 @@ RUN apt-get update \
   && echo "vibetype"      > /run/secrets/postgres-role-service-vibetype-username \
   && echo "zammad"        > /run/secrets/postgres-role-service-zammad-username \
   && echo "placeholder" | tee \
+    /run/secrets/postgres-role-service-debezium-password \
     /run/secrets/postgres-role-service-gizmosql-password \
     /run/secrets/postgres-role-service-grafana-password \
     /run/secrets/postgres-role-service-postgraphile-password \
