@@ -1,0 +1,5 @@
+BEGIN;
+
+DROP EXTENSION vector;
+
+COMMIT;
