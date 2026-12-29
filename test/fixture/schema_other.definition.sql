@@ -18,6 +18,38 @@ SET client_min_messages = warning;
 SET row_security = off;
 
 --
+-- Name: postgraphile_watch; Type: SCHEMA; Schema: -; Owner: ci
+--
+
+CREATE SCHEMA postgraphile_watch;
+
+
+ALTER SCHEMA postgraphile_watch OWNER TO ci;
+
+--
+-- Name: SCHEMA postgraphile_watch; Type: COMMENT; Schema: -; Owner: ci
+--
+
+COMMENT ON SCHEMA postgraphile_watch IS 'Notifies PostGraphile about schema changes.';
+
+
+--
+-- Name: reccoom; Type: SCHEMA; Schema: -; Owner: reccoom
+--
+
+CREATE SCHEMA reccoom;
+
+
+ALTER SCHEMA reccoom OWNER TO reccoom;
+
+--
+-- Name: SCHEMA reccoom; Type: COMMENT; Schema: -; Owner: reccoom
+--
+
+COMMENT ON SCHEMA reccoom IS 'Is used by the recommendation engine.';
+
+
+--
 -- Name: sqitch; Type: SCHEMA; Schema: -; Owner: ci
 --
 
@@ -75,9 +107,108 @@ CREATE EXTENSION IF NOT EXISTS postgis WITH SCHEMA public;
 COMMENT ON EXTENSION postgis IS 'Provides support for geographic objects and spatial queries.';
 
 
+--
+-- Name: vector; Type: EXTENSION; Schema: -; Owner: -
+--
+
+CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA public;
+
+
+--
+-- Name: EXTENSION vector; Type: COMMENT; Schema: -; Owner: 
+--
+
+COMMENT ON EXTENSION vector IS 'Provides support for similarity search on embeddings.';
+
+
+--
+-- Name: notify_watchers_ddl(); Type: FUNCTION; Schema: postgraphile_watch; Owner: ci
+--
+
+CREATE FUNCTION postgraphile_watch.notify_watchers_ddl() RETURNS event_trigger
+    LANGUAGE plpgsql
+    AS $$
+declare
+  ddl_commands json;
+begin
+  ddl_commands := (
+    select json_agg(
+      json_build_object(
+        'schema', ddlc.schema_name,
+        'command', ddlc.command_tag
+      )
+    )
+    from pg_event_trigger_ddl_commands() ddlc
+    where ddlc.schema_name <> 'pg_temp'
+  );
+
+  if json_array_length(ddl_commands) > 0 then
+    perform pg_notify(
+      'postgraphile_watch',
+      json_build_object(
+        'type', 'ddl',
+        'payload', ddl_commands
+      )::text
+    );
+  end if;
+end;
+$$;
+
+
+ALTER FUNCTION postgraphile_watch.notify_watchers_ddl() OWNER TO ci;
+
+--
+-- Name: notify_watchers_drop(); Type: FUNCTION; Schema: postgraphile_watch; Owner: ci
+--
+
+CREATE FUNCTION postgraphile_watch.notify_watchers_drop() RETURNS event_trigger
+    LANGUAGE plpgsql
+    AS $$
+declare
+  schemas json;
+begin
+  schemas := (
+    select json_agg(distinct dobjs.schema_name)
+    from pg_event_trigger_dropped_objects() dobjs
+    where dobjs.schema_name <> 'pg_temp'
+  );
+
+  if json_array_length(schemas) > 0 then
+    perform pg_notify(
+      'postgraphile_watch',
+      json_build_object(
+        'type', 'drop',
+        'payload', schemas
+      )::text
+    );
+  end if;
+end;
+$$;
+
+
+ALTER FUNCTION postgraphile_watch.notify_watchers_drop() OWNER TO ci;
+
 SET default_tablespace = '';
 
 SET default_table_access_method = heap;
+
+--
+-- Name: alembic_version; Type: TABLE; Schema: public; Owner: reccoom
+--
+
+CREATE TABLE public.alembic_version (
+    version_num character varying(32) NOT NULL
+);
+
+
+ALTER TABLE public.alembic_version OWNER TO reccoom;
+
+--
+-- Name: TABLE alembic_version; Type: COMMENT; Schema: public; Owner: reccoom
+--
+
+COMMENT ON TABLE public.alembic_version IS 'The version of the recommendation engine''s migrations.';
+
 
 --
 -- Name: changes; Type: TABLE; Schema: sqitch; Owner: ci
@@ -576,6 +707,14 @@ COMMENT ON COLUMN sqitch.tags.planner_email IS 'Email address of the user who pl
 
 
 --
+-- Name: alembic_version alembic_version_pkc; Type: CONSTRAINT; Schema: public; Owner: reccoom
+--
+
+ALTER TABLE ONLY public.alembic_version
+    ADD CONSTRAINT alembic_version_pkc PRIMARY KEY (version_num);
+
+
+--
 -- Name: changes changes_pkey; Type: CONSTRAINT; Schema: sqitch; Owner: ci
 --
 
@@ -707,6 +846,20 @@ REVOKE ALL ON FUNCTION public.gtrgm_in(cstring) FROM PUBLIC;
 --
 
 REVOKE ALL ON FUNCTION public.gtrgm_out(public.gtrgm) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION notify_watchers_ddl(); Type: ACL; Schema: postgraphile_watch; Owner: ci
+--
+
+REVOKE ALL ON FUNCTION postgraphile_watch.notify_watchers_ddl() FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION notify_watchers_drop(); Type: ACL; Schema: postgraphile_watch; Owner: ci
+--
+
+REVOKE ALL ON FUNCTION postgraphile_watch.notify_watchers_drop() FROM PUBLIC;
 
 
 --
@@ -1179,6 +1332,27 @@ REVOKE ALL ON FUNCTION public.word_similarity_op(text, text) FROM PUBLIC;
 
 ALTER DEFAULT PRIVILEGES FOR ROLE ci REVOKE ALL ON FUNCTIONS FROM PUBLIC;
 
+
+--
+-- Name: postgraphile_watch_ddl; Type: EVENT TRIGGER; Schema: -; Owner: ci
+--
+
+CREATE EVENT TRIGGER postgraphile_watch_ddl ON ddl_command_end
+         WHEN TAG IN ('ALTER AGGREGATE', 'ALTER DOMAIN', 'ALTER EXTENSION', 'ALTER FOREIGN TABLE', 'ALTER FUNCTION', 'ALTER POLICY', 'ALTER SCHEMA', 'ALTER TABLE', 'ALTER TYPE', 'ALTER VIEW', 'COMMENT', 'CREATE AGGREGATE', 'CREATE DOMAIN', 'CREATE EXTENSION', 'CREATE FOREIGN TABLE', 'CREATE FUNCTION', 'CREATE INDEX', 'CREATE POLICY', 'CREATE RULE', 'CREATE SCHEMA', 'CREATE TABLE', 'CREATE TABLE AS', 'CREATE VIEW', 'DROP AGGREGATE', 'DROP DOMAIN', 'DROP EXTENSION', 'DROP FOREIGN TABLE', 'DROP FUNCTION', 'DROP INDEX', 'DROP OWNED', 'DROP POLICY', 'DROP RULE', 'DROP SCHEMA', 'DROP TABLE', 'DROP TYPE', 'DROP VIEW', 'GRANT', 'REVOKE', 'SELECT INTO')
+   EXECUTE FUNCTION postgraphile_watch.notify_watchers_ddl();
+
+
+ALTER EVENT TRIGGER postgraphile_watch_ddl OWNER TO ci;
+
+--
+-- Name: postgraphile_watch_drop; Type: EVENT TRIGGER; Schema: -; Owner: ci
+--
+
+CREATE EVENT TRIGGER postgraphile_watch_drop ON sql_drop
+   EXECUTE FUNCTION postgraphile_watch.notify_watchers_drop();
+
+
+ALTER EVENT TRIGGER postgraphile_watch_drop OWNER TO ci;
 
 --
 -- PostgreSQL database dump complete
